@@ -1,0 +1,8 @@
+# Khong dua du lieu va ket qua len GitHub
+data/*
+!data/**/.gitkeep
+ket_qua/*
+!ket_qua/**/.gitkeep
+.venv/
+__pycache__/
+*.log
