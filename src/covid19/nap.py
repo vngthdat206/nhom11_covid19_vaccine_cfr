@@ -49,4 +49,15 @@ class ChonNguon:
 
 
 def nap_du_lieu(duong_dan: str | Path) -> pd.DataFrame:
+    """Đọc CSV theo lược đồ.
+
+    Tham so:
+        duong_dan: Tệp JHU hoặc OWID.
+
+    Tra ve:
+        DataFrame thô.
+
+    Ngoai le:
+        DuLieuCOVIDError: Tệp thiếu, bảng rỗng hoặc lược đồ không hợp lệ.
+    """
     return ChonNguon().nap(duong_dan)
