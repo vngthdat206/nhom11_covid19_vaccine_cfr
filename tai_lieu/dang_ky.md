@@ -37,3 +37,27 @@
 - **Phạm vi ngày nghiên cứu:** `2020-01-01` đến `2022-12-31` (dữ liệu JHU thực tế bắt đầu từ `2020-01-22` đến `2022-12-31`; dữ liệu OWID bắt đầu từ `2020-12-02`; Q1 xét năm 2020, Q2 xét `2021-01-01`–`2022-12-31`, Q3 xét toàn kỳ 2020–2022).
 
 ---
+## 3. Bằng chứng 5 điều kiện mục 3.11 (từ `02_EDA.ipynb`)
+
+1. **Hai nguồn độc lập:** Sử dụng 2 nguồn độc lập là JHU CSSE (ca nhiễm & tử vong) và Our World in Data / OWID (tiêm chủng).
+2. **Dung lượng tệp ≥ 5 MB:** Tệp `vaccinations.csv` có kích thước **14.383.688 byte (~14,38 MB)**, vượt ngưỡng 5 MB (chưa tính hai tệp JHU ~1,82 MB và ~1,26 MB).
+3. **Số dòng sau ghép ≥ 20.000:** Khảo sát sơ bộ ở Notebook 02 ghi nhận **127.310** khóa tên–ngày ứng viên trước chuẩn hóa và **133.346** sau ánh xạ; sau khi chuẩn hóa đầy đủ phạm vi địa lý và ghép toàn bộ giai đoạn 2020–2022, bảng sạch đạt **210.700 dòng** (196 thực thể × 1.075 ngày), vượt xa ngưỡng 20.000.
+4. **Có chuỗi thời gian:** JHU chứa 1.143 cột ngày (`1/22/20`–`3/9/23`); OWID có cột `date` (`YYYY-MM-DD`, từ `2020-12-02`).
+5. **Giấy phép hợp lệ và có lỗi dữ liệu thực tế (không tạo lỗi giả):**
+   - **Missing:** Phát hiện **1.109.799 ô thiếu** (OWID có **152.534 dòng** chứa `NaN`, gồm 124.058 dòng thiếu `daily_vaccinations_raw` nhưng có số làm mượt và 8.341 dòng có tổng liều nhưng thiếu `people_fully_vaccinated`; JHU có 139 ngày khuyết/thiếu `Province/State` và 2 dòng thiếu tọa độ).
+   - **Inconsistent categories:** Khác biệt **9 cặp tên quốc gia** giữa JHU và OWID (ví dụ `US` vs `United States`), tồn tại các sự kiện/tàu (`Antarctica`, `Diamond Princess`, `MS Zaandam`, `Summer Olympics 2020`, `Winter Olympics 2022`), nhóm tổng hợp `OWID_*`, và chồng lấn địa lý (quốc gia có cả dòng tổng và dòng tỉnh/lãnh thổ).
+   - **Incorrect data type:** JHU lưu ngày ở tiêu đề cột dạng chuỗi `M/D/YY`, OWID lưu `date` dạng chuỗi `YYYY-MM-DD`, các cột số đếm tích lũy có `NaN` bị đọc thành `float64` (cần `melt()`, `to_datetime()`, `Int64`).
+   - **Duplicate:** Ghi nhận **0 bản ghi trùng** ở mọi khóa kiểm tra (không tạo lỗi giả; chương trình vẫn kiểm tra trùng khóa khi chạy).
+   - **Bất thường khác:** Hiệu chỉnh âm ở số tích lũy, tọa độ `(0, 0)` giữ chỗ, tỷ lệ tiêm `> 100%`, lệch khoảng thời gian giữa hai nguồn.
+
+---
+
+## 4. Thiết kế lớp dự kiến và phân công phụ trách
+
+| Thành phần / Lớp dự kiến (`src/covid19/`) | Vai trò | Người phụ trách |
+|---|---|---|
+| `CauHinh` (`cau_hinh.py`) | Đọc cấu hình YAML (`cau_hinh.yaml`), đường dẫn, ngưỡng phân nhóm, danh sách ánh xạ/loại trừ |  |
+| `NapDuLieu`, `NapDuLieuJHU`, `NapDuLieuOWID`, `ChonNguon`, các lớp ngoại lệ (`lop_co_so.py`, `nap.py`) | Đọc và kiểm tra schema nguồn RAW JHU/OWID, chọn nguồn |  |
+| `LamSachDuLieu`, `HopNhatDuLieu` (`lam_sach.py`) & `03_Preprocessing_Merge.ipynb` | Chuẩn hóa wide→long, ánh xạ ISO, lọc phạm vi, tính `new_cases`/`new_deaths`, ghép `cases`+`deaths`+`OWID` (`one_to_one`), thống kê khóa khớp/không khớp, cập nhật `tai_lieu/tu_dien_du_lieu.md` |  |
+| `QuocGia`, `NhomQuocGia`, `PhanTichCOVID` (`phan_tich.py`) | Tính toán chỉ số phân tích cho Q1, Q2 (as-of, độ nhạy), Q3 |  |
+| `BieuDoCOVID` (`bieu_do.py`) | Vẽ 5 biểu đồ (`h1`–`h5`) phục vụ Q1–Q3 |  |
