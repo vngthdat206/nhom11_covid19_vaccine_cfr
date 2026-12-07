@@ -6,3 +6,7 @@ ket_qua/*
 .venv/
 __pycache__/
 *.log
+
+# Hien thi cac file README.md va NGUON.md trong thu muc data/raw
+!data/raw/NGUON.md
+!data/external/README.md

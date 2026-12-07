@@ -1,0 +1,718 @@
+nhom: '11'
+thanh_vien:
+  - '24280058'
+  - '24280048'
+  - '24280106'
+thong_tin_thanh_vien:
+  - mssv: '24280058'
+    ho_ten: Vương Thành Đạt
+    vai_tro: Trưởng nhóm
+  - mssv: '24280048'
+    ho_ten: Trần Nguyên Hưng
+    vai_tro: Thành viên
+  - mssv: '24280106'
+    ho_ten: Phạm Phương Thảo
+    vai_tro: Thành viên
+seed: 20262
+
+cau_hoi: Giai đoạn 2020–2022, tỷ lệ tử vong trên ca nhiễm COVID-19 toàn cầu biến động
+  ra sao khi chưa có vaccine (2020), sau đó, khi vaccine được triển khai thì tỷ lệ
+  này chênh lệch bao nhiêu lần giữa nhóm quốc gia tiêm đủ liều cao (≥ 70%) và thấp
+  (dưới 40%) giai đoạn 2021–2022, và Việt Nam xếp ở vị trí nào trong khu vực Đông
+  Nam Á?
+duong_dan:
+  cases: data/raw/RAW_global_confirmed_cases.csv
+  deaths: data/raw/RAW_global_deaths.csv
+  vaccinations: data/raw/vaccinations.csv
+  interim: data/interim
+  processed: data/processed/covid19_2020_2022.csv
+  ket_qua: ket_qua
+tai_du_lieu:
+  drive_folder: 'https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing'
+  sha256:
+    cases: f576c1929d8c8b008b407ca0e03f0ceee529a28a1ef4ac45a7007f2c213cbb3d
+    deaths: 3bce3cb10357068e2580d2929e6ce7dccc85c9907442fdbb1d8c0f706c02e48a
+    vaccinations: 77b38bdbfe6c0745611991f00e54aa5fdf95cbab185a5528c84f18920385a8fb
+phan_tich:
+  bat_dau: '2020-01-01'
+  ket_thuc: '2022-12-31'
+  nam_q1: 2020
+  bat_dau_q2: '2021-01-01'
+  ket_thuc_q2: '2022-12-31'
+  iso_viet_nam: VNM
+  dong_nam_a:
+  - BRN
+  - KHM
+  - IDN
+  - LAO
+  - MYS
+  - MMR
+  - PHL
+  - SGP
+  - THA
+  - TLS
+  - VNM
+tiem_chung:
+  nguong_cao: 70
+  nguong_thap: 40
+  so_ngay_du_lieu_toi_da: 14
+  kiem_tra_do_nhay:
+  - 7
+  - 14
+  - 30
+  loai_q2_khong_chac_pham_vi:
+  - FRA
+  - PSE
+bieu_do:
+  dpi: 160
+luoc_do:
+  jhu:
+  - Country/Region
+  - Province/State
+  - Lat
+  - Long
+  owid:
+  - location
+  - iso_code
+  - date
+  - total_vaccinations
+  - people_vaccinated
+  - people_fully_vaccinated
+  - total_boosters
+  - daily_vaccinations_raw
+  - daily_vaccinations
+  - total_vaccinations_per_hundred
+  - people_vaccinated_per_hundred
+  - people_fully_vaccinated_per_hundred
+  - total_boosters_per_hundred
+  - daily_vaccinations_per_million
+  - daily_people_vaccinated
+  - daily_people_vaccinated_per_hundred
+dia_ly:
+  nhan_thieu_tinh: Not specified
+  loai_thuc_the:
+  - Antarctica
+  - Diamond Princess
+  - MS Zaandam
+  - Summer Olympics 2020
+  - Winter Olympics 2022
+  loai_tinh_co_ten:
+  - Denmark
+  - France
+  - Netherlands
+  - New Zealand
+  - United Kingdom
+  loai_tinh_cu_the:
+    China:
+    - Hong Kong
+    - Macau
+    Canada:
+    - Diamond Princess
+    - Grand Princess
+  nhom_tong_hop_owid:
+  - World
+  - Africa
+  - Asia
+  - Europe
+  - North America
+  - South America
+  - Oceania
+  - European Union
+  - High income
+  - Low income
+  - Lower middle income
+  - Upper middle income
+  - England
+  - Scotland
+  - Wales
+  - Northern Ireland
+  - Northern Cyprus
+  anh_xa:
+    Afghanistan:
+      country: Afghanistan
+      iso_code: AFG
+    Albania:
+      country: Albania
+      iso_code: ALB
+    Algeria:
+      country: Algeria
+      iso_code: DZA
+    Andorra:
+      country: Andorra
+      iso_code: AND
+    Angola:
+      country: Angola
+      iso_code: AGO
+    Antigua and Barbuda:
+      country: Antigua and Barbuda
+      iso_code: ATG
+    Argentina:
+      country: Argentina
+      iso_code: ARG
+    Armenia:
+      country: Armenia
+      iso_code: ARM
+    Australia:
+      country: Australia
+      iso_code: AUS
+    Austria:
+      country: Austria
+      iso_code: AUT
+    Azerbaijan:
+      country: Azerbaijan
+      iso_code: AZE
+    Bahamas:
+      country: Bahamas
+      iso_code: BHS
+    Bahrain:
+      country: Bahrain
+      iso_code: BHR
+    Bangladesh:
+      country: Bangladesh
+      iso_code: BGD
+    Barbados:
+      country: Barbados
+      iso_code: BRB
+    Belarus:
+      country: Belarus
+      iso_code: BLR
+    Belgium:
+      country: Belgium
+      iso_code: BEL
+    Belize:
+      country: Belize
+      iso_code: BLZ
+    Benin:
+      country: Benin
+      iso_code: BEN
+    Bhutan:
+      country: Bhutan
+      iso_code: BTN
+    Bolivia:
+      country: Bolivia
+      iso_code: BOL
+    Bosnia and Herzegovina:
+      country: Bosnia and Herzegovina
+      iso_code: BIH
+    Botswana:
+      country: Botswana
+      iso_code: BWA
+    Brazil:
+      country: Brazil
+      iso_code: BRA
+    Brunei:
+      country: Brunei
+      iso_code: BRN
+    Bulgaria:
+      country: Bulgaria
+      iso_code: BGR
+    Burkina Faso:
+      country: Burkina Faso
+      iso_code: BFA
+    Burma:
+      country: Myanmar
+      iso_code: MMR
+    Burundi:
+      country: Burundi
+      iso_code: BDI
+    Cabo Verde:
+      country: Cape Verde
+      iso_code: CPV
+    Cambodia:
+      country: Cambodia
+      iso_code: KHM
+    Cameroon:
+      country: Cameroon
+      iso_code: CMR
+    Canada:
+      country: Canada
+      iso_code: CAN
+    Central African Republic:
+      country: Central African Republic
+      iso_code: CAF
+    Chad:
+      country: Chad
+      iso_code: TCD
+    Chile:
+      country: Chile
+      iso_code: CHL
+    China:
+      country: China
+      iso_code: CHN
+    Colombia:
+      country: Colombia
+      iso_code: COL
+    Comoros:
+      country: Comoros
+      iso_code: COM
+    Congo (Brazzaville):
+      country: Congo
+      iso_code: COG
+    Congo (Kinshasa):
+      country: Democratic Republic of Congo
+      iso_code: COD
+    Costa Rica:
+      country: Costa Rica
+      iso_code: CRI
+    Cote d'Ivoire:
+      country: Cote d'Ivoire
+      iso_code: CIV
+    Croatia:
+      country: Croatia
+      iso_code: HRV
+    Cuba:
+      country: Cuba
+      iso_code: CUB
+    Cyprus:
+      country: Cyprus
+      iso_code: CYP
+    Czechia:
+      country: Czechia
+      iso_code: CZE
+    Denmark:
+      country: Denmark
+      iso_code: DNK
+    Djibouti:
+      country: Djibouti
+      iso_code: DJI
+    Dominica:
+      country: Dominica
+      iso_code: DMA
+    Dominican Republic:
+      country: Dominican Republic
+      iso_code: DOM
+    Ecuador:
+      country: Ecuador
+      iso_code: ECU
+    Egypt:
+      country: Egypt
+      iso_code: EGY
+    El Salvador:
+      country: El Salvador
+      iso_code: SLV
+    Equatorial Guinea:
+      country: Equatorial Guinea
+      iso_code: GNQ
+    Eritrea:
+      country: Eritrea
+      iso_code: ERI
+    Estonia:
+      country: Estonia
+      iso_code: EST
+    Eswatini:
+      country: Eswatini
+      iso_code: SWZ
+    Ethiopia:
+      country: Ethiopia
+      iso_code: ETH
+    Fiji:
+      country: Fiji
+      iso_code: FJI
+    Finland:
+      country: Finland
+      iso_code: FIN
+    France:
+      country: France
+      iso_code: FRA
+    Gabon:
+      country: Gabon
+      iso_code: GAB
+    Gambia:
+      country: Gambia
+      iso_code: GMB
+    Georgia:
+      country: Georgia
+      iso_code: GEO
+    Germany:
+      country: Germany
+      iso_code: DEU
+    Ghana:
+      country: Ghana
+      iso_code: GHA
+    Greece:
+      country: Greece
+      iso_code: GRC
+    Grenada:
+      country: Grenada
+      iso_code: GRD
+    Guatemala:
+      country: Guatemala
+      iso_code: GTM
+    Guinea:
+      country: Guinea
+      iso_code: GIN
+    Guinea-Bissau:
+      country: Guinea-Bissau
+      iso_code: GNB
+    Guyana:
+      country: Guyana
+      iso_code: GUY
+    Haiti:
+      country: Haiti
+      iso_code: HTI
+    Holy See:
+      country: Holy See
+      iso_code: VAT
+    Honduras:
+      country: Honduras
+      iso_code: HND
+    Hungary:
+      country: Hungary
+      iso_code: HUN
+    Iceland:
+      country: Iceland
+      iso_code: ISL
+    India:
+      country: India
+      iso_code: IND
+    Indonesia:
+      country: Indonesia
+      iso_code: IDN
+    Iran:
+      country: Iran
+      iso_code: IRN
+    Iraq:
+      country: Iraq
+      iso_code: IRQ
+    Ireland:
+      country: Ireland
+      iso_code: IRL
+    Israel:
+      country: Israel
+      iso_code: ISR
+    Italy:
+      country: Italy
+      iso_code: ITA
+    Jamaica:
+      country: Jamaica
+      iso_code: JAM
+    Japan:
+      country: Japan
+      iso_code: JPN
+    Jordan:
+      country: Jordan
+      iso_code: JOR
+    Kazakhstan:
+      country: Kazakhstan
+      iso_code: KAZ
+    Kenya:
+      country: Kenya
+      iso_code: KEN
+    Kiribati:
+      country: Kiribati
+      iso_code: KIR
+    Korea, North:
+      country: Korea, North
+      iso_code: PRK
+    Korea, South:
+      country: South Korea
+      iso_code: KOR
+    Kosovo:
+      country: Kosovo
+      iso_code: OWID_KOS
+    Kuwait:
+      country: Kuwait
+      iso_code: KWT
+    Kyrgyzstan:
+      country: Kyrgyzstan
+      iso_code: KGZ
+    Laos:
+      country: Laos
+      iso_code: LAO
+    Latvia:
+      country: Latvia
+      iso_code: LVA
+    Lebanon:
+      country: Lebanon
+      iso_code: LBN
+    Lesotho:
+      country: Lesotho
+      iso_code: LSO
+    Liberia:
+      country: Liberia
+      iso_code: LBR
+    Libya:
+      country: Libya
+      iso_code: LBY
+    Liechtenstein:
+      country: Liechtenstein
+      iso_code: LIE
+    Lithuania:
+      country: Lithuania
+      iso_code: LTU
+    Luxembourg:
+      country: Luxembourg
+      iso_code: LUX
+    Madagascar:
+      country: Madagascar
+      iso_code: MDG
+    Malawi:
+      country: Malawi
+      iso_code: MWI
+    Malaysia:
+      country: Malaysia
+      iso_code: MYS
+    Maldives:
+      country: Maldives
+      iso_code: MDV
+    Mali:
+      country: Mali
+      iso_code: MLI
+    Malta:
+      country: Malta
+      iso_code: MLT
+    Marshall Islands:
+      country: Marshall Islands
+      iso_code: MHL
+    Mauritania:
+      country: Mauritania
+      iso_code: MRT
+    Mauritius:
+      country: Mauritius
+      iso_code: MUS
+    Mexico:
+      country: Mexico
+      iso_code: MEX
+    Micronesia:
+      country: Micronesia
+      iso_code: FSM
+    Moldova:
+      country: Moldova
+      iso_code: MDA
+    Monaco:
+      country: Monaco
+      iso_code: MCO
+    Mongolia:
+      country: Mongolia
+      iso_code: MNG
+    Montenegro:
+      country: Montenegro
+      iso_code: MNE
+    Morocco:
+      country: Morocco
+      iso_code: MAR
+    Mozambique:
+      country: Mozambique
+      iso_code: MOZ
+    Namibia:
+      country: Namibia
+      iso_code: NAM
+    Nauru:
+      country: Nauru
+      iso_code: NRU
+    Nepal:
+      country: Nepal
+      iso_code: NPL
+    Netherlands:
+      country: Netherlands
+      iso_code: NLD
+    New Zealand:
+      country: New Zealand
+      iso_code: NZL
+    Nicaragua:
+      country: Nicaragua
+      iso_code: NIC
+    Niger:
+      country: Niger
+      iso_code: NER
+    Nigeria:
+      country: Nigeria
+      iso_code: NGA
+    North Macedonia:
+      country: North Macedonia
+      iso_code: MKD
+    Norway:
+      country: Norway
+      iso_code: NOR
+    Oman:
+      country: Oman
+      iso_code: OMN
+    Pakistan:
+      country: Pakistan
+      iso_code: PAK
+    Palau:
+      country: Palau
+      iso_code: PLW
+    Panama:
+      country: Panama
+      iso_code: PAN
+    Papua New Guinea:
+      country: Papua New Guinea
+      iso_code: PNG
+    Paraguay:
+      country: Paraguay
+      iso_code: PRY
+    Peru:
+      country: Peru
+      iso_code: PER
+    Philippines:
+      country: Philippines
+      iso_code: PHL
+    Poland:
+      country: Poland
+      iso_code: POL
+    Portugal:
+      country: Portugal
+      iso_code: PRT
+    Qatar:
+      country: Qatar
+      iso_code: QAT
+    Romania:
+      country: Romania
+      iso_code: ROU
+    Russia:
+      country: Russia
+      iso_code: RUS
+    Rwanda:
+      country: Rwanda
+      iso_code: RWA
+    Saint Kitts and Nevis:
+      country: Saint Kitts and Nevis
+      iso_code: KNA
+    Saint Lucia:
+      country: Saint Lucia
+      iso_code: LCA
+    Saint Vincent and the Grenadines:
+      country: Saint Vincent and the Grenadines
+      iso_code: VCT
+    Samoa:
+      country: Samoa
+      iso_code: WSM
+    San Marino:
+      country: San Marino
+      iso_code: SMR
+    Sao Tome and Principe:
+      country: Sao Tome and Principe
+      iso_code: STP
+    Saudi Arabia:
+      country: Saudi Arabia
+      iso_code: SAU
+    Senegal:
+      country: Senegal
+      iso_code: SEN
+    Serbia:
+      country: Serbia
+      iso_code: SRB
+    Seychelles:
+      country: Seychelles
+      iso_code: SYC
+    Sierra Leone:
+      country: Sierra Leone
+      iso_code: SLE
+    Singapore:
+      country: Singapore
+      iso_code: SGP
+    Slovakia:
+      country: Slovakia
+      iso_code: SVK
+    Slovenia:
+      country: Slovenia
+      iso_code: SVN
+    Solomon Islands:
+      country: Solomon Islands
+      iso_code: SLB
+    Somalia:
+      country: Somalia
+      iso_code: SOM
+    South Africa:
+      country: South Africa
+      iso_code: ZAF
+    South Sudan:
+      country: South Sudan
+      iso_code: SSD
+    Spain:
+      country: Spain
+      iso_code: ESP
+    Sri Lanka:
+      country: Sri Lanka
+      iso_code: LKA
+    Sudan:
+      country: Sudan
+      iso_code: SDN
+    Suriname:
+      country: Suriname
+      iso_code: SUR
+    Sweden:
+      country: Sweden
+      iso_code: SWE
+    Switzerland:
+      country: Switzerland
+      iso_code: CHE
+    Syria:
+      country: Syria
+      iso_code: SYR
+    Taiwan*:
+      country: Taiwan
+      iso_code: TWN
+    Tajikistan:
+      country: Tajikistan
+      iso_code: TJK
+    Tanzania:
+      country: Tanzania
+      iso_code: TZA
+    Thailand:
+      country: Thailand
+      iso_code: THA
+    Timor-Leste:
+      country: Timor
+      iso_code: TLS
+    Togo:
+      country: Togo
+      iso_code: TGO
+    Tonga:
+      country: Tonga
+      iso_code: TON
+    Trinidad and Tobago:
+      country: Trinidad and Tobago
+      iso_code: TTO
+    Tunisia:
+      country: Tunisia
+      iso_code: TUN
+    Turkey:
+      country: Turkey
+      iso_code: TUR
+    Tuvalu:
+      country: Tuvalu
+      iso_code: TUV
+    US:
+      country: United States
+      iso_code: USA
+    Uganda:
+      country: Uganda
+      iso_code: UGA
+    Ukraine:
+      country: Ukraine
+      iso_code: UKR
+    United Arab Emirates:
+      country: United Arab Emirates
+      iso_code: ARE
+    United Kingdom:
+      country: United Kingdom
+      iso_code: GBR
+    Uruguay:
+      country: Uruguay
+      iso_code: URY
+    Uzbekistan:
+      country: Uzbekistan
+      iso_code: UZB
+    Vanuatu:
+      country: Vanuatu
+      iso_code: VUT
+    Venezuela:
+      country: Venezuela
+      iso_code: VEN
+    Vietnam:
+      country: Vietnam
+      iso_code: VNM
+    West Bank and Gaza:
+      country: Palestine
+      iso_code: PSE
+    Yemen:
+      country: Yemen
+      iso_code: YEM
+    Zambia:
+      country: Zambia
+      iso_code: ZMB
+    Zimbabwe:
+      country: Zimbabwe
+      iso_code: ZWE
