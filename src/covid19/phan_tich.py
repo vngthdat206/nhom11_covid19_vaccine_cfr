@@ -289,3 +289,88 @@ class QuocGia:
             cuoi["deaths"],
             cuoi["confirmed_cases"],
         )
+
+    def _cfr_theo_ky(self, tan_suat: str) -> pd.DataFrame:
+        """Tổng hợp số ca, tử vong và CFR theo kỳ thời gian.
+
+        Tham so:
+            tan_suat: Tần suất tổng hợp, M theo tháng
+                hoặc Y theo năm.
+
+        Tra ve:
+            DataFrame chứa kỳ thời gian, tổng ca mắc,
+            tổng tử vong, số ngày quan sát, CFR và
+            thông tin nhận diện quốc gia.
+
+        Ngoai le:
+            DuLieuCOVIDError: Tần suất không được hỗ trợ.
+        """
+        if tan_suat not in ("M", "Y"):
+            raise DuLieuCOVIDError(
+                "Tần suất phải là M (tháng) hoặc Y (năm)."
+            )
+
+        bang = self._du_lieu.copy()
+
+        bang["period"] = (
+            bang["date"]
+            .dt.to_period(tan_suat)
+            .dt.start_time
+        )
+
+        kq = bang.groupby("period", as_index=False).agg(
+            cases=("new_cases", "sum"),
+            deaths=("new_deaths", "sum"),
+            observed_days=("date", "size"),
+        )
+
+        kq["cfr"] = [
+            self.tinh_ty_le(d, c)
+            for d, c in zip(kq["deaths"], kq["cases"])
+        ]
+
+        kq["iso_code"] = self.iso_code
+        kq["country"] = self.ten
+
+        return kq
+
+    def cfr_theo_thang(
+        self,
+        nam: int | None = None,
+    ) -> pd.DataFrame:
+        """Tổng hợp CFR theo từng tháng của quốc gia.
+
+        Tham so:
+            nam: Năm cần phân tích. Nếu là None,
+                lấy tất cả các năm có trong dữ liệu.
+
+        Tra ve:
+            DataFrame chứa tổng ca mắc, tử vong,
+            số ngày quan sát và CFR của từng tháng.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng.
+        """
+        bang = self._cfr_theo_ky("M")
+
+        if nam is None:
+            return bang
+
+        return bang.loc[
+            bang["period"].dt.year == nam
+        ].copy()
+
+    def cfr_theo_nam(self) -> pd.DataFrame:
+        """Tổng hợp CFR theo từng năm của quốc gia.
+
+        Tham so:
+            Không có tham số ngoài self.
+
+        Tra ve:
+            DataFrame chứa tổng ca mắc, tử vong,
+            số ngày quan sát và CFR của từng năm.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng.
+        """
+        return self._cfr_theo_ky("Y")

@@ -313,3 +313,219 @@ def test_cfr_khong_lay_trung_binh_theo_ngay(mau_viet_nam):
     assert q.tong_tu_vong() == 10
 
     assert q.tinh_cfr() == pytest.approx(1.0)
+
+def test_cfr_theo_thang(mau_viet_nam):
+    """Kiểm tra bảng tổng hợp CFR theo từng tháng."""
+    q = QuocGia(mau_viet_nam)
+    bang = q.cfr_theo_thang()
+
+    assert bang.columns.tolist() == [
+        "period",
+        "cases",
+        "deaths",
+        "observed_days",
+        "cfr",
+        "iso_code",
+        "country",
+    ]
+
+    assert bang["period"].tolist() == [
+        pd.Timestamp("2020-01-01"),
+        pd.Timestamp("2021-01-01"),
+        pd.Timestamp("2021-02-01"),
+    ]
+
+    assert bang["cases"].tolist() == [100, 200, 100]
+    assert bang["deaths"].tolist() == [1, 2, 1]
+    assert bang["observed_days"].tolist() == [1, 2, 1]
+
+    assert bang["cfr"].tolist() == pytest.approx([
+        1.0, 1.0, 1.0
+    ])
+
+    assert bang["iso_code"].tolist() == ["VNM"] * 3
+    assert bang["country"].tolist() == ["Vietnam"] * 3
+
+
+def test_cfr_theo_thang_loc_nam(mau_viet_nam):
+    """Kiểm tra chỉ lấy các tháng thuộc năm được chọn."""
+    q = QuocGia(mau_viet_nam)
+
+    bang_2020 = q.cfr_theo_thang(2020)
+    bang_2021 = q.cfr_theo_thang(2021)
+
+    assert len(bang_2020) == 1
+    assert len(bang_2021) == 2
+
+    assert bang_2020["period"].dt.year.tolist() == [2020]
+
+    assert bang_2021["period"].tolist() == [
+        pd.Timestamp("2021-01-01"),
+        pd.Timestamp("2021-02-01"),
+    ]
+
+    assert bang_2021["cases"].tolist() == [200, 100]
+    assert bang_2021["deaths"].tolist() == [2, 1]
+
+
+def test_cfr_theo_thang_nam_khong_co_du_lieu(mau_viet_nam):
+    """Năm không có bản ghi phải trả về bảng rỗng."""
+    q = QuocGia(mau_viet_nam)
+
+    bang = q.cfr_theo_thang(2022)
+
+    assert bang.empty
+
+    assert bang.columns.tolist() == (
+        q.cfr_theo_thang().columns.tolist()
+    )
+
+def test_cfr_theo_nam(mau_viet_nam):
+    """Kiểm tra bảng tổng hợp CFR theo từng năm."""
+    q = QuocGia(mau_viet_nam)
+    bang = q.cfr_theo_nam()
+
+    assert bang["period"].tolist() == [
+        pd.Timestamp("2020-01-01"),
+        pd.Timestamp("2021-01-01"),
+    ]
+
+    assert bang["cases"].tolist() == [100, 300]
+    assert bang["deaths"].tolist() == [1, 3]
+    assert bang["observed_days"].tolist() == [1, 3]
+    assert bang["cfr"].tolist() == pytest.approx([1.0, 1.0])
+
+    assert bang["iso_code"].tolist() == ["VNM", "VNM"]
+    assert bang["country"].tolist() == ["Vietnam", "Vietnam"]
+
+
+def test_cfr_theo_ky_bao_toan_du_lieu(mau_sach):
+    """Tổng hợp tháng và năm phải bảo toàn số liệu gốc."""
+    for ma in ["VNM", "THA", "SGP"]:
+        q = QuocGia(
+            mau_sach.loc[mau_sach["iso_code"] == ma]
+        )
+
+        thang = q.cfr_theo_thang()
+        nam = q.cfr_theo_nam()
+
+        assert thang["cases"].sum() == q.tong_ca_mac()
+        assert nam["cases"].sum() == q.tong_ca_mac()
+
+        assert thang["deaths"].sum() == q.tong_tu_vong()
+        assert nam["deaths"].sum() == q.tong_tu_vong()
+
+        assert thang["observed_days"].sum() == len(q)
+        assert nam["observed_days"].sum() == len(q)
+
+
+def test_cfr_theo_ky_nhat_quan(mau_viet_nam):
+    """Tổng các tháng phải khớp với kết quả của năm."""
+    q = QuocGia(mau_viet_nam)
+
+    thang = q.cfr_theo_thang(2021)
+
+    nam = q.cfr_theo_nam().set_index("period")
+
+    dong = nam.loc[pd.Timestamp("2021-01-01")]
+
+    assert thang["cases"].sum() == dong["cases"]
+    assert thang["deaths"].sum() == dong["deaths"]
+
+    assert thang["observed_days"].sum() == dong[
+        "observed_days"
+    ]
+
+    assert dong["cfr"] == pytest.approx(
+        q.tinh_cfr("2021-01-01", "2021-12-31")
+    )
+
+def test_cfr_theo_ky_mau_so_bang_khong(mau_viet_nam):
+    """CFR phải là NaN khi tổng ca mắc của kỳ bằng 0."""
+    bang = mau_viet_nam.copy()
+
+    dieu_kien = (
+        bang["date"].dt.to_period("M")
+        == pd.Period("2021-01", freq="M")
+    )
+
+    bang.loc[dieu_kien, "new_cases"] = 0
+
+    q = QuocGia(bang)
+
+    thang = q.cfr_theo_thang().set_index("period")
+
+    dong = thang.loc[pd.Timestamp("2021-01-01")]
+
+    assert dong["cases"] == 0
+    assert dong["deaths"] == 2
+    assert dong["observed_days"] == 2
+    assert pd.isna(dong["cfr"])
+
+    assert thang.loc[
+        pd.Timestamp("2021-02-01"), "cfr"
+    ] == pytest.approx(1.0)
+
+def test_cfr_theo_nam_khong_lay_trung_binh_thang(
+    mau_viet_nam,
+):
+    """CFR năm phải tính từ tổng ca mắc và tử vong."""
+    bang = mau_viet_nam.loc[
+        mau_viet_nam["date"].dt.year == 2021
+    ].copy()
+
+    bang.loc[:, "new_cases"] = [50, 50, 900]
+    bang.loc[:, "new_deaths"] = [5, 5, 9]
+
+    q = QuocGia(bang)
+
+    thang = q.cfr_theo_thang(2021)
+    nam = q.cfr_theo_nam()
+
+    assert thang["cfr"].tolist() == pytest.approx([
+        10.0, 1.0
+    ])
+
+    assert nam.iloc[0]["cases"] == 1000
+    assert nam.iloc[0]["deaths"] == 19
+
+    assert nam.iloc[0]["cfr"] == pytest.approx(1.9)
+
+    assert nam.iloc[0]["cfr"] != pytest.approx(
+        thang["cfr"].mean()
+    )
+
+def test_cfr_theo_ky_khong_sua_du_lieu(mau_viet_nam):
+    """Tổng hợp không được làm thay đổi dữ liệu nội bộ."""
+    q = QuocGia(mau_viet_nam)
+
+    ban_dau = q.lay_du_lieu()
+
+    thang = q.cfr_theo_thang()
+    nam = q.cfr_theo_nam()
+
+    thang.loc[:, "cases"] = 999
+    nam.loc[:, "deaths"] = 999
+
+    pd.testing.assert_frame_equal(
+        q.lay_du_lieu(),
+        ban_dau,
+    )
+
+    assert "period" not in q.lay_du_lieu().columns
+
+    assert q.cfr_theo_thang()["cases"].tolist() == [
+        100, 200, 100
+    ]
+
+    assert q.cfr_theo_nam()["deaths"].tolist() == [
+        1, 3
+    ]
+
+
+def test_cfr_theo_ky_tan_suat_khong_hop_le(mau_viet_nam):
+    """Không chấp nhận tần suất ngoài phạm vi thiết kế."""
+    q = QuocGia(mau_viet_nam)
+
+    with pytest.raises(DuLieuCOVIDError):
+        q._cfr_theo_ky("ABC")
