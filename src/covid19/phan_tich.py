@@ -124,3 +124,168 @@ class QuocGia:
             Không chủ động phát sinh ngoại lệ.
         """
         return len(self)
+
+    @staticmethod
+    def tinh_ty_le(tu_vong: float, ca_mac: float) -> float:
+        """Tính tỷ lệ tử vong trên số ca mắc theo phần trăm.
+
+        Tham so:
+            tu_vong: Số ca tử vong.
+            ca_mac: Số ca mắc.
+
+        Tra ve:
+            Tỷ lệ tử vong theo phần trăm hoặc NaN nếu
+            dữ liệu thiếu, mẫu số không dương hoặc
+            số ca tử vong âm.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ.
+        """
+        if pd.isna(tu_vong) or pd.isna(ca_mac):
+            return np.nan
+
+        if ca_mac <= 0 or tu_vong < 0:
+            return np.nan
+
+        return float(tu_vong / ca_mac * 100)
+
+    def lay_du_lieu(
+        self,
+        bat_dau: str | pd.Timestamp | None = None,
+        ket_thuc: str | pd.Timestamp | None = None,
+    ) -> pd.DataFrame:
+        """Lấy dữ liệu quốc gia trong khoảng ngày được chọn.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu, lấy cả ngày này.
+            ket_thuc: Ngày kết thúc, lấy cả ngày này.
+
+        Tra ve:
+            Bản sao DataFrame trong khoảng ngày.
+            Nếu không có bản ghi, trả về DataFrame rỗng.
+
+        Ngoai le:
+            DuLieuCOVIDError: Mốc ngày không hợp lệ hoặc
+                ngày bắt đầu lớn hơn ngày kết thúc.
+        """
+        try:
+            if bat_dau is not None:
+                bat_dau = pd.Timestamp(bat_dau)
+
+            if ket_thuc is not None:
+                ket_thuc = pd.Timestamp(ket_thuc)
+
+        except (ValueError, TypeError) as loi:
+            raise DuLieuCOVIDError(
+                "Mốc ngày phân tích không hợp lệ."
+            ) from loi
+
+        if (
+            bat_dau is not None and pd.isna(bat_dau)
+        ) or (
+            ket_thuc is not None and pd.isna(ket_thuc)
+        ):
+            raise DuLieuCOVIDError(
+                "Mốc ngày phân tích không được thiếu."
+            )
+
+        if bat_dau is not None and ket_thuc is not None:
+            if bat_dau > ket_thuc:
+                raise DuLieuCOVIDError(
+                    "Ngày bắt đầu phải không lớn hơn ngày kết thúc."
+                )
+
+        bang = self._du_lieu
+
+        if bat_dau is not None:
+            bang = bang.loc[bang["date"] >= bat_dau]
+
+        if ket_thuc is not None:
+            bang = bang.loc[bang["date"] <= ket_thuc]
+
+        return bang.copy()
+
+    def tong_ca_mac(
+        self,
+        bat_dau: str | pd.Timestamp | None = None,
+        ket_thuc: str | pd.Timestamp | None = None,
+    ) -> float:
+        """Tính tổng số ca mắc mới trong khoảng ngày.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu của khoảng phân tích.
+            ket_thuc: Ngày kết thúc của khoảng phân tích.
+
+        Tra ve:
+            Tổng số ca mắc mới hoặc NaN nếu không có dữ liệu.
+
+        Ngoai le:
+            DuLieuCOVIDError: Khoảng ngày không hợp lệ.
+        """
+        bang = self.lay_du_lieu(bat_dau, ket_thuc)
+
+        return float(bang["new_cases"].sum(min_count=1))
+
+    def tong_tu_vong(
+        self,
+        bat_dau: str | pd.Timestamp | None = None,
+        ket_thuc: str | pd.Timestamp | None = None,
+    ) -> float:
+        """Tính tổng số ca tử vong mới trong khoảng ngày.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu của khoảng phân tích.
+            ket_thuc: Ngày kết thúc của khoảng phân tích.
+
+        Tra ve:
+            Tổng số ca tử vong mới hoặc NaN nếu không có dữ liệu.
+
+        Ngoai le:
+            DuLieuCOVIDError: Khoảng ngày không hợp lệ.
+        """
+        bang = self.lay_du_lieu(bat_dau, ket_thuc)
+
+        return float(bang["new_deaths"].sum(min_count=1))
+
+    def tinh_cfr(
+        self,
+        bat_dau: str | pd.Timestamp | None = None,
+        ket_thuc: str | pd.Timestamp | None = None,
+    ) -> float:
+        """Tính CFR theo tổng ca mắc và tử vong trong kỳ.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu của khoảng phân tích.
+            ket_thuc: Ngày kết thúc của khoảng phân tích.
+
+        Tra ve:
+            CFR theo phần trăm hoặc NaN nếu không xác định.
+
+        Ngoai le:
+            DuLieuCOVIDError: Khoảng ngày không hợp lệ.
+        """
+        ca_mac = self.tong_ca_mac(bat_dau, ket_thuc)
+        tu_vong = self.tong_tu_vong(bat_dau, ket_thuc)
+
+        return self.tinh_ty_le(tu_vong, ca_mac)
+
+    @property
+    def cfr_tich_luy_cuoi_ky(self) -> float:
+        """Tính CFR tích lũy tại ngày quan sát cuối cùng.
+
+        Tham so:
+            Không có tham số ngoài self.
+
+        Tra ve:
+            CFR tích lũy theo phần trăm hoặc NaN nếu
+            không đủ điều kiện tính tỷ lệ.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ.
+        """
+        cuoi = self._du_lieu.iloc[-1]
+
+        return self.tinh_ty_le(
+            cuoi["deaths"],
+            cuoi["confirmed_cases"],
+        )

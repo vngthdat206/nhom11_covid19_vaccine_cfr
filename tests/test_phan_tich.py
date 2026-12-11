@@ -2,6 +2,7 @@
 
 from pathlib import Path
 
+import numpy as np
 import pandas as pd
 import pytest
 
@@ -134,3 +135,181 @@ def test_quoc_gia_khong_sua_du_lieu_goc(mau_viet_nam):
     assert q._du_lieu["new_cases"].tolist() == [
         100, 100, 100, 100
     ]
+
+def test_tinh_ty_le_hop_le():
+    """Kiểm tra công thức CFR với dữ liệu hợp lệ."""
+    assert QuocGia.tinh_ty_le(20, 1000) == 2.0
+    assert QuocGia.tinh_ty_le(0, 100) == 0.0
+    assert QuocGia.tinh_ty_le(1, 3) == pytest.approx(100 / 3)
+
+
+def test_tinh_ty_le_khong_xac_dinh():
+    """Trả về NaN khi không đủ điều kiện tính CFR."""
+    cac_truong_hop = [
+        (0, 0),
+        (5, 0),
+        (-5, 100),
+        (5, -100),
+        (np.nan, 100),
+        (5, np.nan),
+    ]
+
+    for tu_vong, ca_mac in cac_truong_hop:
+        assert pd.isna(
+            QuocGia.tinh_ty_le(tu_vong, ca_mac)
+        )
+
+def test_lay_du_lieu_theo_khoang(mau_viet_nam):
+    """Kiểm tra các cách lọc và hai mốc ngày bao gồm."""
+    q = QuocGia(mau_viet_nam)
+
+    assert len(q.lay_du_lieu()) == 4
+    assert len(q.lay_du_lieu("2021-01-01")) == 3
+    assert len(q.lay_du_lieu(ket_thuc="2021-01-01")) == 2
+
+    bang = q.lay_du_lieu("2021-01-01", "2021-01-02")
+
+    assert bang["date"].tolist() == [
+        pd.Timestamp("2021-01-01"),
+        pd.Timestamp("2021-01-02"),
+    ]
+
+    assert len(
+        q.lay_du_lieu("2021-01-02", "2021-01-02")
+    ) == 1
+
+    assert q.lay_du_lieu(
+        "2022-01-01", "2022-12-31"
+    ).empty
+
+
+def test_lay_du_lieu_khoang_dao_nguoc(mau_viet_nam):
+    """Không chấp nhận ngày bắt đầu sau ngày kết thúc."""
+    q = QuocGia(mau_viet_nam)
+
+    with pytest.raises(DuLieuCOVIDError):
+        q.lay_du_lieu("2021-02-01", "2021-01-01")
+
+
+def test_lay_du_lieu_moc_ngay_khong_hop_le(mau_viet_nam):
+    """Không chấp nhận mốc ngày sai định dạng hoặc NaT."""
+    q = QuocGia(mau_viet_nam)
+
+    with pytest.raises(DuLieuCOVIDError):
+        q.lay_du_lieu("khong-phai-ngay")
+
+    with pytest.raises(DuLieuCOVIDError):
+        q.lay_du_lieu(ket_thuc="khong-phai-ngay")
+
+    with pytest.raises(DuLieuCOVIDError):
+        q.lay_du_lieu(pd.NaT)
+
+    with pytest.raises(DuLieuCOVIDError):
+        q.lay_du_lieu(ket_thuc=pd.NaT)
+
+
+def test_lay_du_lieu_tra_ve_ban_sao(mau_viet_nam):
+    """Thay đổi bảng trả về không làm đổi dữ liệu nội bộ."""
+    q = QuocGia(mau_viet_nam)
+
+    bang = q.lay_du_lieu()
+    bang.loc[:, "new_cases"] = 999
+
+    assert q.lay_du_lieu()["new_cases"].tolist() == [
+        100, 100, 100, 100
+    ]
+
+def test_tong_ca_mac_va_tu_vong(mau_viet_nam):
+    """Kiểm tra tổng ca mắc và tử vong theo khoảng ngày."""
+    q = QuocGia(mau_viet_nam)
+
+    assert q.tong_ca_mac() == 400
+    assert q.tong_tu_vong() == 4
+
+    assert q.tong_ca_mac(
+        "2021-01-01", "2021-01-31"
+    ) == 200
+
+    assert q.tong_tu_vong(
+        "2021-01-01", "2021-01-31"
+    ) == 2
+
+
+def test_tinh_cfr_theo_khoang(mau_sach):
+    """Kiểm tra CFR theo kỳ của ba quốc gia."""
+    ket_qua_mong_doi = {
+        "VNM": 1.0,
+        "THA": 4.0,
+        "SGP": 2.0,
+    }
+
+    for ma, cfr in ket_qua_mong_doi.items():
+        q = QuocGia(
+            mau_sach.loc[mau_sach["iso_code"] == ma]
+        )
+
+        assert q.tinh_cfr(
+            "2021-01-01", "2021-01-31"
+        ) == pytest.approx(cfr)
+
+
+def test_khoang_khong_co_du_lieu(mau_viet_nam):
+    """Không có bản ghi phải trả về NaN thay vì 0."""
+    q = QuocGia(mau_viet_nam)
+
+    bat_dau = "2022-01-01"
+    ket_thuc = "2022-12-31"
+
+    assert pd.isna(q.tong_ca_mac(bat_dau, ket_thuc))
+    assert pd.isna(q.tong_tu_vong(bat_dau, ket_thuc))
+    assert pd.isna(q.tinh_cfr(bat_dau, ket_thuc))
+
+
+def test_cfr_mau_so_bang_khong(mau_viet_nam):
+    """CFR không xác định khi tổng ca mắc bằng 0."""
+    bang = mau_viet_nam.copy()
+    bang.loc[:, "new_cases"] = 0
+
+    q = QuocGia(bang)
+
+    assert q.tong_ca_mac() == 0
+    assert q.tong_tu_vong() == 4
+    assert pd.isna(q.tinh_cfr())
+
+def test_cfr_tich_luy_cuoi_ky(mau_viet_nam):
+    """CFR tích lũy phải lấy số liệu tại dòng cuối."""
+    bang = mau_viet_nam.copy()
+
+    bang.loc[:, "confirmed_cases"] = [
+        1000, 1100, 1200, 1300
+    ]
+
+    bang.loc[:, "deaths"] = [
+        50, 51, 52, 53
+    ]
+
+    q = QuocGia(bang)
+
+    assert q.tinh_cfr() == pytest.approx(1.0)
+
+    assert q.cfr_tich_luy_cuoi_ky == pytest.approx(
+        53 / 1300 * 100
+    )
+
+    assert q.cfr_tich_luy_cuoi_ky != pytest.approx(
+        q.tinh_cfr()
+    )
+
+def test_cfr_khong_lay_trung_binh_theo_ngay(mau_viet_nam):
+    """CFR theo kỳ phải bằng tỷ lệ giữa hai tổng."""
+    bang = mau_viet_nam.iloc[:2].copy()
+
+    bang.loc[:, "new_cases"] = [10, 990]
+    bang.loc[:, "new_deaths"] = [1, 9]
+
+    q = QuocGia(bang)
+
+    assert q.tong_ca_mac() == 1000
+    assert q.tong_tu_vong() == 10
+
+    assert q.tinh_cfr() == pytest.approx(1.0)
