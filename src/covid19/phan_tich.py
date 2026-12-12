@@ -82,6 +82,13 @@ class QuocGia:
         self.vi_do = dau.get("Lat", np.nan)
         self.kinh_do = dau.get("Long", np.nan)
 
+        self._bao_cao_vaccine = (
+            self._du_lieu[["date", "vaccination_rate"]]
+            .dropna(subset=["vaccination_rate"])
+            .reset_index(drop=True)
+            .copy()
+        )
+
     def __repr__(self) -> str:
         """Biểu diễn thông tin nhận diện của quốc gia.
 
@@ -374,3 +381,120 @@ class QuocGia:
             Không chủ động phát sinh ngoại lệ riêng.
         """
         return self._cfr_theo_ky("Y")
+
+    def ty_le_tiem_chung(
+        self,
+        tai_ngay: str | pd.Timestamp,
+        toi_da_ngay: int,
+    ) -> dict:
+        """Tra cứu báo cáo vaccine gần nhất tại một ngày.
+
+        Tham so:
+            tai_ngay: Ngày cần tra cứu. Không sử dụng
+                báo cáo sau ngày này.
+            toi_da_ngay: Độ cũ tối đa của báo cáo,
+                tính theo số ngày lịch.
+
+        Tra ve:
+            Dictionary chứa tỷ lệ tiêm chủng, ngày
+            báo cáo, độ cũ và trạng thái báo cáo.
+
+        Ngoai le:
+            DuLieuCOVIDError: Mốc ngày hoặc giới hạn
+                độ cũ không hợp lệ.
+        """
+        try:
+            moc = pd.Timestamp(tai_ngay)
+        except (ValueError, TypeError) as loi:
+            raise DuLieuCOVIDError(
+                "Mốc ngày tra cứu vaccine không hợp lệ."
+            ) from loi
+
+        if pd.isna(moc) or tai_ngay is None:
+            raise DuLieuCOVIDError(
+                "Mốc ngày tra cứu vaccine không được thiếu."
+            )
+
+        if (
+            isinstance(toi_da_ngay, bool)
+            or not isinstance(toi_da_ngay, (int, np.integer))
+            or toi_da_ngay < 0
+        ):
+            raise DuLieuCOVIDError(
+                "Độ cũ tối đa phải là số nguyên không âm."
+            )
+
+        bang = self._bao_cao_vaccine
+
+        vi_tri = bang["date"].searchsorted(
+            moc,
+            side="right",
+        ) - 1
+
+        if vi_tri < 0:
+            return {
+                "rate": np.nan,
+                "report_date": pd.NaT,
+                "age_days": np.nan,
+                "status": "no_report",
+            }
+
+        dong = bang.iloc[vi_tri]
+
+        rate = float(dong["vaccination_rate"])
+        ngay_bao_cao = dong["date"]
+        age = (moc - ngay_bao_cao).days
+
+        status = "valid"
+
+        if not 0 <= rate <= 100:
+            status = "out_of_range"
+        elif age > toi_da_ngay:
+            status = "stale"
+
+        return {
+            "rate": rate,
+            "report_date": ngay_bao_cao,
+            "age_days": age,
+            "status": status,
+        }
+
+    def phan_loai_tiem_chung(
+        self,
+        tai_ngay: str | pd.Timestamp,
+        nguong_cao: float,
+        nguong_thap: float,
+        toi_da_ngay: int,
+    ) -> dict:
+        """Phân loại quốc gia theo tỷ lệ tiêm chủng tại một ngày.
+
+        Tham số:
+            tai_ngay: Ngày cần phân loại.
+            nguong_cao: Ngưỡng tối thiểu của nhóm tiêm chủng cao (%).
+            nguong_thap: Ngưỡng trên loại trừ của nhóm thấp (%).
+            toi_da_ngay: Số ngày tối đa chấp nhận báo cáo cũ.
+
+        Trả về:
+            Dictionary chứa rate, report_date, age_days, status và group.
+
+        Ngoại lệ:
+            DuLieuCOVIDError: Nếu các ngưỡng phân loại
+                không hợp lệ.
+        """
+        if not (0 <= nguong_thap < nguong_cao <= 100):
+            raise DuLieuCOVIDError(
+                "Cần thỏa mãn 0 <= nguong_thap < nguong_cao <= 100."
+            )
+
+        kq = self.ty_le_tiem_chung(tai_ngay, toi_da_ngay)
+
+        if kq["status"] != "valid":
+            nhom = "unknown"
+        elif kq["rate"] >= nguong_cao:
+            nhom = "high"
+        elif kq["rate"] < nguong_thap:
+            nhom = "low"
+        else:
+            nhom = "middle"
+
+        return {**kq, "group": nhom}

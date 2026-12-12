@@ -529,3 +529,313 @@ def test_cfr_theo_ky_tan_suat_khong_hop_le(mau_viet_nam):
 
     with pytest.raises(DuLieuCOVIDError):
         q._cfr_theo_ky("ABC")
+
+
+def test_vaccine_dung_ngay_bao_cao(mau_viet_nam):
+    """Kiểm tra tra cứu đúng ngày có báo cáo vaccine."""
+    q = QuocGia(mau_viet_nam)
+
+    kq = q.ty_le_tiem_chung("2021-01-01", 14)
+
+    assert kq["rate"] == pytest.approx(70.0)
+    assert kq["report_date"] == pd.Timestamp("2021-01-01")
+    assert kq["age_days"] == 0
+    assert kq["status"] == "valid"
+
+def test_vaccine_bao_cao_gan_nhat(mau_viet_nam):
+    """Phải lấy báo cáo gần nhất trước ngày tra cứu."""
+    q = QuocGia(mau_viet_nam)
+
+    kq = q.ty_le_tiem_chung("2021-01-10", 14)
+
+    assert kq["rate"] == pytest.approx(99.0)
+    assert kq["report_date"] == pd.Timestamp("2021-01-02")
+    assert kq["age_days"] == 8
+    assert kq["status"] == "valid"
+
+def test_vaccine_khong_dung_tuong_lai(mau_viet_nam):
+    """Không được sử dụng báo cáo sau ngày tra cứu."""
+    q = QuocGia(mau_viet_nam)
+
+    kq = q.ty_le_tiem_chung("2020-12-31", 14)
+
+    assert pd.isna(kq["rate"])
+    assert pd.isna(kq["report_date"])
+    assert pd.isna(kq["age_days"])
+    assert kq["status"] == "no_report"
+
+def test_vaccine_bo_qua_ngay_thieu_bao_cao(mau_viet_nam):
+    """Ngày thiếu vaccine không được thay thế báo cáo cũ."""
+    q = QuocGia(mau_viet_nam)
+
+    kq = q.ty_le_tiem_chung("2021-02-01", 30)
+
+    assert kq["rate"] == pytest.approx(99.0)
+    assert kq["report_date"] == pd.Timestamp("2021-01-02")
+    assert kq["age_days"] == 30
+    assert kq["status"] == "valid"
+
+def test_vaccine_gioi_han_bang_khong(mau_viet_nam):
+    """Giới hạn bằng 0 chỉ chấp nhận báo cáo đúng ngày."""
+    q = QuocGia(mau_viet_nam)
+
+    kq_dung_ngay = q.ty_le_tiem_chung(
+        "2021-01-02", 0
+    )
+
+    kq_khac_ngay = q.ty_le_tiem_chung(
+        "2021-01-03", 0
+    )
+
+    assert kq_dung_ngay["rate"] == pytest.approx(99.0)
+    assert kq_dung_ngay["age_days"] == 0
+    assert kq_dung_ngay["status"] == "valid"
+
+    assert kq_khac_ngay["rate"] == pytest.approx(99.0)
+    assert kq_khac_ngay["age_days"] == 1
+    assert kq_khac_ngay["status"] == "stale"
+
+
+def test_vaccine_khong_co_bat_ky_bao_cao(mau_viet_nam):
+    """Quốc gia không có báo cáo vaccine phải trả no_report."""
+    bang = mau_viet_nam.copy()
+    bang["vaccination_rate"] = np.nan
+
+    q = QuocGia(bang)
+
+    kq = q.ty_le_tiem_chung("2021-02-01", 14)
+
+    assert pd.isna(kq["rate"])
+    assert pd.isna(kq["report_date"])
+    assert pd.isna(kq["age_days"])
+    assert kq["status"] == "no_report"
+
+def test_vaccine_ranh_gioi_do_cu(mau_viet_nam):
+    """Báo cáo đúng giới hạn còn hợp lệ, vượt giới hạn là stale."""
+    q = QuocGia(mau_viet_nam)
+
+    kq_14 = q.ty_le_tiem_chung("2021-01-16", 14)
+    kq_15 = q.ty_le_tiem_chung("2021-01-17", 14)
+
+    assert kq_14["rate"] == pytest.approx(99.0)
+    assert kq_14["report_date"] == pd.Timestamp("2021-01-02")
+    assert kq_14["age_days"] == 14
+    assert kq_14["status"] == "valid"
+
+    assert kq_15["rate"] == pytest.approx(99.0)
+    assert kq_15["report_date"] == pd.Timestamp("2021-01-02")
+    assert kq_15["age_days"] == 15
+    assert kq_15["status"] == "stale"
+
+
+def test_vaccine_ty_le_am(mau_viet_nam):
+    """Tỷ lệ vaccine âm phải có trạng thái out_of_range."""
+    bang = mau_viet_nam.copy()
+
+    dieu_kien = bang["date"] == pd.Timestamp("2021-01-01")
+
+    bang.loc[dieu_kien, "vaccination_rate"] = -5.0
+
+    q = QuocGia(bang)
+
+    kq = q.ty_le_tiem_chung("2021-01-01", 14)
+
+    assert kq["rate"] == pytest.approx(-5.0)
+    assert kq["report_date"] == pd.Timestamp("2021-01-01")
+    assert kq["age_days"] == 0
+    assert kq["status"] == "out_of_range"
+
+def test_vaccine_ty_le_vuot_100(mau_viet_nam):
+    """Tỷ lệ vượt 100 phần trăm phải là out_of_range."""
+    bang = mau_viet_nam.copy()
+
+    dieu_kien = bang["date"] == pd.Timestamp("2021-01-01")
+
+    bang.loc[dieu_kien, "vaccination_rate"] = 105.0
+
+    q = QuocGia(bang)
+
+    kq = q.ty_le_tiem_chung("2021-01-01", 14)
+
+    assert kq["rate"] == pytest.approx(105.0)
+    assert kq["report_date"] == pd.Timestamp("2021-01-01")
+    assert kq["age_days"] == 0
+    assert kq["status"] == "out_of_range"
+
+def test_vaccine_ranh_gioi_ty_le(mau_viet_nam):
+    """Hai tỷ lệ biên 0 và 100 đều là giá trị hợp lệ."""
+    bang = mau_viet_nam.copy()
+
+    bang.loc[
+        bang["date"] == pd.Timestamp("2021-01-01"),
+        "vaccination_rate",
+    ] = 0.0
+
+    bang.loc[
+        bang["date"] == pd.Timestamp("2021-01-02"),
+        "vaccination_rate",
+    ] = 100.0
+
+    q = QuocGia(bang)
+
+    kq_0 = q.ty_le_tiem_chung("2021-01-01", 14)
+    kq_100 = q.ty_le_tiem_chung("2021-01-02", 14)
+
+    assert kq_0["rate"] == pytest.approx(0.0)
+    assert kq_0["age_days"] == 0
+    assert kq_0["status"] == "valid"
+
+    assert kq_100["rate"] == pytest.approx(100.0)
+    assert kq_100["age_days"] == 0
+    assert kq_100["status"] == "valid"
+
+
+def test_vaccine_uu_tien_ty_le_khong_hop_le(mau_viet_nam):
+    """Tỷ lệ sai được ưu tiên trước trạng thái báo cáo quá cũ."""
+    bang = mau_viet_nam.copy()
+
+    dieu_kien = bang["date"] == pd.Timestamp("2021-01-02")
+
+    bang.loc[dieu_kien, "vaccination_rate"] = 105.0
+
+    q = QuocGia(bang)
+
+    kq = q.ty_le_tiem_chung("2021-02-01", 14)
+
+    assert kq["rate"] == pytest.approx(105.0)
+    assert kq["report_date"] == pd.Timestamp("2021-01-02")
+    assert kq["age_days"] == 30
+    assert kq["status"] == "out_of_range"
+
+def test_vaccine_phan_loai_ba_nhom(mau_sach):
+    """Kiểm tra ba nhóm tiêm chủng tại các giá trị biên."""
+    ket_qua_mong_doi = {
+        "VNM": "high",
+        "THA": "low",
+        "SGP": "middle",
+    }
+
+    for ma, nhom in ket_qua_mong_doi.items():
+        q = QuocGia(
+            mau_sach.loc[mau_sach["iso_code"] == ma]
+        )
+
+        kq = q.phan_loai_tiem_chung(
+            "2021-01-01", 70, 40, 14
+        )
+
+        assert kq["status"] == "valid"
+        assert kq["group"] == nhom
+
+def test_vaccine_phan_loai_unknown(mau_viet_nam):
+    """Báo cáo không hợp lệ phải thuộc nhóm unknown."""
+    q = QuocGia(mau_viet_nam)
+
+    kq_thieu = q.phan_loai_tiem_chung(
+        "2020-12-31", 70, 40, 14
+    )
+
+    kq_cu = q.phan_loai_tiem_chung(
+        "2021-02-01", 70, 40, 14
+    )
+
+    assert kq_thieu["status"] == "no_report"
+    assert kq_thieu["group"] == "unknown"
+
+    assert kq_cu["status"] == "stale"
+    assert kq_cu["group"] == "unknown"
+
+    bang = mau_viet_nam.copy()
+
+    bang.loc[
+        bang["date"] == pd.Timestamp("2021-01-01"),
+        "vaccination_rate",
+    ] = 105.0
+
+    q_loi = QuocGia(bang)
+
+    kq_loi = q_loi.phan_loai_tiem_chung(
+        "2021-01-01", 70, 40, 14
+    )
+
+    assert kq_loi["status"] == "out_of_range"
+    assert kq_loi["group"] == "unknown"
+
+def test_vaccine_phan_loai_thay_doi_nguong(mau_viet_nam):
+    """Cùng một tỷ lệ có thể thuộc các nhóm khác nhau."""
+    q = QuocGia(mau_viet_nam)
+
+    cac_truong_hop = [
+        (70, 40, "high"),
+        (80, 60, "middle"),
+        (90, 80, "low"),
+    ]
+
+    for cao, thap, nhom in cac_truong_hop:
+        kq = q.phan_loai_tiem_chung(
+            "2021-01-01", cao, thap, 14
+        )
+
+        assert kq["rate"] == pytest.approx(70.0)
+        assert kq["status"] == "valid"
+        assert kq["group"] == nhom
+
+def test_vaccine_tham_so_khong_hop_le(mau_viet_nam):
+    """Không chấp nhận ngày hoặc giới hạn độ cũ không hợp lệ."""
+    q = QuocGia(mau_viet_nam)
+
+    for ngay in ["khong-phai-ngay", pd.NaT, None]:
+        with pytest.raises(DuLieuCOVIDError):
+            q.ty_le_tiem_chung(ngay, 14)
+
+    for gioi_han in [-1, 1.5, True, "14"]:
+        with pytest.raises(DuLieuCOVIDError):
+            q.ty_le_tiem_chung("2021-01-01", gioi_han)
+
+def test_vaccine_nguong_khong_hop_le(mau_viet_nam):
+    """Các ngưỡng phân loại phải đúng miền và thứ tự."""
+    q = QuocGia(mau_viet_nam)
+
+    cac_truong_hop = [
+        (40, 70),
+        (40, 40),
+        (70, -1),
+        (101, 40),
+        (np.nan, 40),
+    ]
+
+    for cao, thap in cac_truong_hop:
+        with pytest.raises(DuLieuCOVIDError):
+            q.phan_loai_tiem_chung(
+                "2021-01-01", cao, thap, 14
+            )
+
+def test_vaccine_cau_truc_ket_qua(mau_viet_nam):
+    """Phân loại phải giữ nguyên thông tin báo cáo vaccine."""
+    q = QuocGia(mau_viet_nam)
+
+    bao_cao = q.ty_le_tiem_chung("2021-01-10", 14)
+
+    phan_loai = q.phan_loai_tiem_chung(
+        "2021-01-10", 70, 40, 14
+    )
+
+    assert set(bao_cao.keys()) == {
+        "rate",
+        "report_date",
+        "age_days",
+        "status",
+    }
+
+    assert set(phan_loai.keys()) == {
+        "rate",
+        "report_date",
+        "age_days",
+        "status",
+        "group",
+    }
+
+    for khoa, gia_tri in bao_cao.items():
+        assert phan_loai[khoa] == gia_tri
+
+    assert phan_loai["group"] == "high"
