@@ -582,3 +582,39 @@ tra).
             Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
         """
         return list(self._quoc_gia.values())
+    def chon_nhom(self, ten: str, cac_ma: list[str]) -> 'NhomQuocGia':
+        """Tạo nhóm từ các mã có trong dữ liệu, tái sử dụng cùng đối tượng.
+
+        Tham so:
+            ten: Tên nhóm mới.
+            cac_ma: Danh sách mã thực thể cần chọn.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return NhomQuocGia(ten, [q for q in self.danh_sach if q.iso_code in cac_ma])
+
+    def xep_hang_cfr(self, bat_dau: str | pd.Timestamp, ket_thuc: str | pd.Timestamp) -> pd.DataFrame:
+        """Xếp giảm dần theo CFR; đồng hạng dùng hạng nhỏ nhất.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu kỳ, tính cả mốc này.
+            ket_thuc: Ngày kết thúc kỳ, tính cả mốc này.
+
+        Tra ve:
+            DataFrame kết quả, không ghi tệp.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        rows = []
+        for q in self.danh_sach:
+            c, d = q.tong_ca_mac(bat_dau, ket_thuc), q.tong_tu_vong(bat_dau, ket_thuc)
+            rows.append({'iso_code': q.iso_code, 'country': q.ten, 'cases': c,
+                         'deaths': d, 'cfr': q.tinh_ty_le(d, c)})
+        bang = pd.DataFrame(rows, columns=['iso_code', 'country', 'cases', 'deaths', 'cfr'])
+        bang['rank'] = bang['cfr'].rank(method='min', ascending=False).astype('Int64')
+        return bang.sort_values(['rank', 'country']).reset_index(drop=True)

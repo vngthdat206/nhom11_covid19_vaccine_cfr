@@ -846,3 +846,8 @@ def test_tao_nhom(mau_sach):
     n = NhomQuocGia.from_dataframe('mau', mau_sach)
     assert len(n) == 3
     assert n['VNM'].ten == 'Vietnam'
+
+def test_nhom_chua_quoc_gia(mau_sach):
+    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+    assert len(n) == 3
+    assert n.chon_nhom('chon',['VNM'])['VNM'] is n['VNM']
