@@ -855,3 +855,9 @@ def test_nhom_chua_quoc_gia(mau_sach):
 def test_nhom_cfr(mau_sach):
     n = NhomQuocGia.from_dataframe('mau',mau_sach)
     assert n.cfr_gop('2021-01-01','2021-01-31') == pytest.approx(7/3)
+
+def test_nhom_nguong(mau_sach):
+    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+    kq = n.phan_nhom_tiem_chung('2021-01-01',70,40,14)
+    assert len(kq['high']) == len(kq['low']) == len(kq['middle']) == 1
+    assert kq['high']['VNM'].ten == 'Vietnam'

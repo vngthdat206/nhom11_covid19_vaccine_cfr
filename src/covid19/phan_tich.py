@@ -665,3 +665,25 @@ tra).
             return pd.DataFrame(columns=['period', 'cases', 'deaths', 'observed_days',
                                          'cfr', 'iso_code', 'country'])
         return pd.concat([q.cfr_theo_thang(nam) for q in self.danh_sach], ignore_index=True)
+    
+    def phan_nhom_tiem_chung(self, tai_ngay: str | pd.Timestamp, nguong_cao: float,
+                             nguong_thap: float, toi_da_ngay: int) -> dict[str, 'NhomQuocGia']:
+        """Phân các quốc gia thành bốn nhóm tại một mốc; thành viên có thể thay đổi.
+
+        Tham so:
+            tai_ngay: Ngày mốc để truy xuất báo cáo không đến từ tương lai.
+            nguong_cao: Ngưỡng tối thiểu (%) để xếp nhóm cao.
+            nguong_thap: Ngưỡng trên loại trừ (%) của nhóm thấp.
+            toi_da_ngay: Số ngày lịch tối đa được dùng báo cáo cũ; None dùng cấu hình nếu hỗ trợ.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        ds = {k: [] for k in ('high', 'low', 'middle', 'unknown')}
+        for q in self.danh_sach:
+            kq = q.phan_loai_tiem_chung(tai_ngay, nguong_cao, nguong_thap, toi_da_ngay)
+            ds[kq['group']].append(q)
+        return {k: NhomQuocGia(k, v) for k, v in ds.items()}
