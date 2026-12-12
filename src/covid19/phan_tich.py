@@ -618,3 +618,50 @@ tra).
         bang = pd.DataFrame(rows, columns=['iso_code', 'country', 'cases', 'deaths', 'cfr'])
         bang['rank'] = bang['cfr'].rank(method='min', ascending=False).astype('Int64')
         return bang.sort_values(['rank', 'country']).reset_index(drop=True)
+    def cfr_trung_binh(self, bat_dau: str | pd.Timestamp, ket_thuc: str | pd.Timestamp) -> float:
+        """Trung bình cộng CFR của quốc gia hợp lệ; mỗi nước một trọng số.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu kỳ, tính cả mốc này.
+            ket_thuc: Ngày kết thúc kỳ, tính cả mốc này.
+
+        Tra ve:
+            Số thực; NaN nếu tỷ lệ không xác định.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return float(self.xep_hang_cfr(bat_dau, ket_thuc)['cfr'].mean())
+
+    def cfr_gop(self, bat_dau: str | pd.Timestamp, ket_thuc: str | pd.Timestamp) -> float:
+        """CFR từ tổng ca và tử vong của cùng tập quốc gia hợp lệ.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu kỳ, tính cả mốc này.
+            ket_thuc: Ngày kết thúc kỳ, tính cả mốc này.
+
+        Tra ve:
+            Số thực; NaN nếu tỷ lệ không xác định.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        bang = self.xep_hang_cfr(bat_dau, ket_thuc).dropna(subset=['cfr'])
+        return QuocGia.tinh_ty_le(bang['deaths'].sum(), bang['cases'].sum())
+
+    def cfr_theo_thang(self, nam: int | None = None) -> pd.DataFrame:
+        """Bảng chi tiết quốc gia-tháng, dùng lại phương thức của mỗi quốc gia.
+
+        Tham so:
+            nam: Năm cần lọc; None lấy tất cả các năm có trong dữ liệu.
+
+        Tra ve:
+            DataFrame kết quả, không ghi tệp.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        if not self.danh_sach:
+            return pd.DataFrame(columns=['period', 'cases', 'deaths', 'observed_days',
+                                         'cfr', 'iso_code', 'country'])
+        return pd.concat([q.cfr_theo_thang(nam) for q in self.danh_sach], ignore_index=True)
