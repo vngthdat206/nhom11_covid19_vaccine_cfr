@@ -743,3 +743,36 @@ class PhanTichCOVID:
         cac_ma = cau_hinh["phan_tich"]["dong_nam_a"]
         dong_nam_a = toan_cau.chon_nhom("Đông Nam Á", cac_ma)
         return cls(toan_cau, dong_nam_a, cau_hinh)
+
+    def tong_hop(self, df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+        """Cộng ca mắc và tử vong mới rồi tính CFR của từng nhóm.
+
+        Tham so:
+            df: Bảng sạch hoặc tập con cần tổng hợp.
+            theo: Các cột tạo thành khóa nhóm.
+
+        Tra ve:
+            Bảng theo khóa nhóm với cases, deaths, records và cfr (%).
+
+        Ngoai le:
+            ThieuCotError nếu thiếu cột cần dùng.
+            DuLieuCOVIDError nếu bảng hoặc khóa nhóm không hợp lệ.
+        """
+        if not theo:
+            raise DuLieuCOVIDError("Cần ít nhất một cột nhóm.")
+        so_lieu = ["new_cases", "new_deaths"]
+        kiem_tra_bang(df, theo + so_lieu, so_lieu)
+        if len(set(theo)) != len(theo):
+            raise DuLieuCOVIDError("Cột nhóm bị lặp.")
+        if set(theo) & {"cases", "deaths", "records", "cfr"}:
+            raise DuLieuCOVIDError("Hãy đổi tên cột nhóm trùng tên kết quả.")
+        bang = df.groupby(theo, as_index=False, dropna=False, observed=True).agg(
+            cases=("new_cases", "sum"),
+            deaths=("new_deaths", "sum"),
+            records=("new_cases", "size"),
+        )
+        bang["cfr"] = [
+            QuocGia.tinh_ty_le(tu_vong, ca_mac)
+            for tu_vong, ca_mac in zip(bang["deaths"], bang["cases"])
+        ]
+        return bang

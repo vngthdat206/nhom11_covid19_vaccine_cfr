@@ -886,3 +886,37 @@ def test_from_dataframe_bang_thang(mau_sach):
     assert len(pt._thang) == 9
     assert not pt._thang.duplicated(["iso_code", "period"]).any()
     assert pt._thang["observed_days"].sum() == len(mau_sach)
+
+def test_tong_hop_nhieu_cot(mau_sach):
+    """Kiểm tra tổng hợp theo nhiều cột cho đúng số nhóm và số liệu."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    df = mau_sach.assign(nam=mau_sach["date"].dt.year)
+    bang = pt.tong_hop(df, ["iso_code", "nam"])
+    assert len(bang) == 6
+    assert bang["records"].sum() == len(df)
+    vn = bang.set_index(["iso_code", "nam"]).loc[("VNM", 2021)]
+    assert vn["cases"] == 300
+    assert vn["deaths"] == 3
+
+
+def test_tong_hop_cfr_gop(mau_sach):
+    """Kiểm tra CFR được tính từ tổng ca mắc và tổng tử vong."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    df = mau_sach.iloc[:2].assign(new_cases=[100, 900], new_deaths=[5, 9])
+    bang = pt.tong_hop(df, ["iso_code"])
+    assert bang.loc[0, "cfr"] == pytest.approx(1.4)
+
+
+def test_tong_hop_khong_co_ca(mau_sach):
+    """Kiểm tra CFR là giá trị thiếu khi không có ca mắc."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    df = mau_sach.assign(new_cases=0, new_deaths=0)
+    assert pt.tong_hop(df, ["iso_code"])["cfr"].isna().all()
+
+
+@pytest.mark.parametrize("theo", [[], ["iso_code", "iso_code"], ["deaths"]])
+def test_tong_hop_khoa_khong_hop_le(mau_sach, theo):
+    """Kiểm tra khóa nhóm không hợp lệ phát sinh DuLieuCOVIDError."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    with pytest.raises(DuLieuCOVIDError):
+        pt.tong_hop(mau_sach, theo)
