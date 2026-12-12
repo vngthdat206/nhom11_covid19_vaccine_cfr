@@ -13,7 +13,9 @@ from covid19.lop_co_so import (
     KhoaKhongHopLeError,
     ThieuCotError,
 )
-from covid19.phan_tich import QuocGia
+
+from covid19.cau_hinh import CauHinh
+from covid19.phan_tich import NhomQuocGia, PhanTichCOVID, QuocGia
 
 @pytest.fixture
 def mau_sach() -> pd.DataFrame:
@@ -840,8 +842,6 @@ def test_vaccine_cau_truc_ket_qua(mau_viet_nam):
 
     assert phan_loai["group"] == "high"
 
-from covid19.phan_tich import NhomQuocGia
-
 def test_tao_nhom(mau_sach):
     n = NhomQuocGia.from_dataframe('mau', mau_sach)
     assert len(n) == 3
@@ -860,4 +860,29 @@ def test_nhom_nguong(mau_sach):
     n = NhomQuocGia.from_dataframe('mau', mau_sach)
     kq = n.phan_nhom_tiem_chung('2021-01-01',70,40,14)
     assert len(kq['high']) == len(kq['low']) == len(kq['middle']) == 1
-    assert kq['high']['VNM'].ten == 'Vietnam'
+    assert kq['high']['VNM'].ten == 'Vietnam
+
+#Test PhanTichCOVID
+def test_from_dataframe_dung_chung_quoc_gia(mau_sach):
+    """Kiểm tra hai nhóm dùng chung đối tượng quốc gia và giữ nguyên cấu hình."""
+    cfg = CauHinh()
+    pt = PhanTichCOVID.from_dataframe(mau_sach, cfg)
+    assert pt.cau_hinh is cfg
+    assert pt.dong_nam_a["VNM"] is pt.toan_cau["VNM"]
+
+
+def test_from_dataframe_loc_dung_khu_vuc(mau_sach):
+    """Kiểm tra nhóm Đông Nam Á chỉ chứa các quốc gia thuộc khu vực."""
+    ngoai_nhom = mau_sach.iloc[[0]].assign(iso_code="FRA", country="France")
+    df = pd.concat([mau_sach, ngoai_nhom], ignore_index=True)
+    pt = PhanTichCOVID.from_dataframe(df, CauHinh())
+    assert len(pt.toan_cau) == 4
+    assert {q.iso_code for q in pt.dong_nam_a.danh_sach} == {"VNM", "THA", "SGP"}
+
+
+def test_from_dataframe_bang_thang(mau_sach):
+    """Kiểm tra bảng tháng đủ số dòng, không trùng khóa và đúng tổng ngày quan sát."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    assert len(pt._thang) == 9
+    assert not pt._thang.duplicated(["iso_code", "period"]).any()
+    assert pt._thang["observed_days"].sum() == len(mau_sach)
