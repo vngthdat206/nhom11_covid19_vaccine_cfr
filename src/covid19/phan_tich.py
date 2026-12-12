@@ -498,3 +498,87 @@ class QuocGia:
             nhom = "middle"
 
         return {**kq, "group": nhom}
+
+class NhomQuocGia:
+    """Chứa các đối tượng quốc gia và thực hiện thống kê so sánh chung."""
+
+    def __init__(self, ten_nhom: str, danh_sach_quoc_gia: list[QuocGia]) -> None:
+        """Khởi tạo đối tượng và lưu các thuộc tính cần thiết.
+
+        Tham so:
+            ten_nhom: Tên hiển thị của tập quốc gia.
+            danh_sach_quoc_gia: Các đối tượng QuocGia khác mã.
+
+        Tra ve:
+            Không trả giá trị.
+
+        Ngoai le:
+            DuLieuCOVIDError: nếu cấu hình, bảng hoặc khóa đầu vào không hợp lệ (với lớp có kiểm
+tra).
+        """
+        self.ten_nhom = ten_nhom
+        self._quoc_gia = {q.iso_code: q for q in danh_sach_quoc_gia}
+        if len(self._quoc_gia) != len(danh_sach_quoc_gia):
+            raise KhoaKhongHopLeError('Nhóm có mã quốc gia trùng.')
+
+    @classmethod
+    def from_dataframe(cls, ten_nhom: str, df: pd.DataFrame) -> 'NhomQuocGia':
+        """Tạo một đối tượng QuocGia cho mỗi mã trong bảng hợp nhất.
+
+        Tham so:
+            ten_nhom: Tên hiển thị của tập quốc gia.
+            df: Bảng dữ liệu đầu vào; không thay đổi đối tượng được truyền.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            DuLieuCOVIDError: bảng rỗng hoặc thiếu cột/khóa bắt buộc.
+        """
+        kiem_tra_bang(df, COT_PHAN_TICH, COT_PHAN_TICH[:-1])
+        return cls(ten_nhom, [QuocGia(nhom) for _, nhom in df.groupby('iso_code')])
+
+    def __len__(self) -> int:
+        """Số quốc gia trong nhóm.
+
+        Tham so:
+            Không có tham số ngoài self/cls.
+
+        Tra ve:
+            Số nguyên.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return len(self._quoc_gia)
+
+    def __getitem__(self, iso_code: str) -> QuocGia:
+        """Truy xuất quốc gia qua mã ISO hoặc mã báo cáo tương đương.
+
+        Tham so:
+            iso_code: Mã quốc gia hoặc thực thể báo cáo đã chuẩn hóa.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            KhoaKhongHopLeError: không có mã yêu cầu trong nhóm (nếu là NhomQuocGia).
+        """
+        if iso_code not in self._quoc_gia:
+            raise KhoaKhongHopLeError(f'Không có mã {iso_code} trong {self.ten_nhom}.')
+        return self._quoc_gia[iso_code]
+
+    @property
+    def danh_sach(self) -> list[QuocGia]:
+        """Danh sách các đối tượng hiện tại; không trả dict nội bộ.
+
+        Tham so:
+            Không có tham số ngoài self/cls.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return list(self._quoc_gia.values())

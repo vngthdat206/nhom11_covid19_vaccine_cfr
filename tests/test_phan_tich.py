@@ -839,3 +839,10 @@ def test_vaccine_cau_truc_ket_qua(mau_viet_nam):
         assert phan_loai[khoa] == gia_tri
 
     assert phan_loai["group"] == "high"
+
+from covid19.phan_tich import NhomQuocGia
+
+def test_tao_nhom(mau_sach):
+    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+    assert len(n) == 3
+    assert n['VNM'].ten == 'Vietnam'
