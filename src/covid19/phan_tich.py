@@ -498,3 +498,192 @@ class QuocGia:
             nhom = "middle"
 
         return {**kq, "group": nhom}
+
+class NhomQuocGia:
+    """Chứa các đối tượng quốc gia và thực hiện thống kê so sánh chung."""
+
+    def __init__(self, ten_nhom: str, danh_sach_quoc_gia: list[QuocGia]) -> None:
+        """Khởi tạo đối tượng và lưu các thuộc tính cần thiết.
+
+        Tham so:
+            ten_nhom: Tên hiển thị của tập quốc gia.
+            danh_sach_quoc_gia: Các đối tượng QuocGia khác mã.
+
+        Tra ve:
+            Không trả giá trị.
+
+        Ngoai le:
+            DuLieuCOVIDError: nếu cấu hình, bảng hoặc khóa đầu vào không hợp lệ (với lớp có kiểm
+tra).
+        """
+        self.ten_nhom = ten_nhom
+        self._quoc_gia = {q.iso_code: q for q in danh_sach_quoc_gia}
+        if len(self._quoc_gia) != len(danh_sach_quoc_gia):
+            raise KhoaKhongHopLeError('Nhóm có mã quốc gia trùng.')
+
+    @classmethod
+    def from_dataframe(cls, ten_nhom: str, df: pd.DataFrame) -> 'NhomQuocGia':
+        """Tạo một đối tượng QuocGia cho mỗi mã trong bảng hợp nhất.
+
+        Tham so:
+            ten_nhom: Tên hiển thị của tập quốc gia.
+            df: Bảng dữ liệu đầu vào; không thay đổi đối tượng được truyền.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            DuLieuCOVIDError: bảng rỗng hoặc thiếu cột/khóa bắt buộc.
+        """
+        kiem_tra_bang(df, COT_PHAN_TICH, COT_PHAN_TICH[:-1])
+        return cls(ten_nhom, [QuocGia(nhom) for _, nhom in df.groupby('iso_code')])
+
+    def __len__(self) -> int:
+        """Số quốc gia trong nhóm.
+
+        Tham so:
+            Không có tham số ngoài self/cls.
+
+        Tra ve:
+            Số nguyên.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return len(self._quoc_gia)
+
+    def __getitem__(self, iso_code: str) -> QuocGia:
+        """Truy xuất quốc gia qua mã ISO hoặc mã báo cáo tương đương.
+
+        Tham so:
+            iso_code: Mã quốc gia hoặc thực thể báo cáo đã chuẩn hóa.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            KhoaKhongHopLeError: không có mã yêu cầu trong nhóm (nếu là NhomQuocGia).
+        """
+        if iso_code not in self._quoc_gia:
+            raise KhoaKhongHopLeError(f'Không có mã {iso_code} trong {self.ten_nhom}.')
+        return self._quoc_gia[iso_code]
+
+    @property
+    def danh_sach(self) -> list[QuocGia]:
+        """Danh sách các đối tượng hiện tại; không trả dict nội bộ.
+
+        Tham so:
+            Không có tham số ngoài self/cls.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return list(self._quoc_gia.values())
+    def chon_nhom(self, ten: str, cac_ma: list[str]) -> 'NhomQuocGia':
+        """Tạo nhóm từ các mã có trong dữ liệu, tái sử dụng cùng đối tượng.
+
+        Tham so:
+            ten: Tên nhóm mới.
+            cac_ma: Danh sách mã thực thể cần chọn.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return NhomQuocGia(ten, [q for q in self.danh_sach if q.iso_code in cac_ma])
+
+    def xep_hang_cfr(self, bat_dau: str | pd.Timestamp, ket_thuc: str | pd.Timestamp) -> pd.DataFrame:
+        """Xếp giảm dần theo CFR; đồng hạng dùng hạng nhỏ nhất.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu kỳ, tính cả mốc này.
+            ket_thuc: Ngày kết thúc kỳ, tính cả mốc này.
+
+        Tra ve:
+            DataFrame kết quả, không ghi tệp.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        rows = []
+        for q in self.danh_sach:
+            c, d = q.tong_ca_mac(bat_dau, ket_thuc), q.tong_tu_vong(bat_dau, ket_thuc)
+            rows.append({'iso_code': q.iso_code, 'country': q.ten, 'cases': c,
+                         'deaths': d, 'cfr': q.tinh_ty_le(d, c)})
+        bang = pd.DataFrame(rows, columns=['iso_code', 'country', 'cases', 'deaths', 'cfr'])
+        bang['rank'] = bang['cfr'].rank(method='min', ascending=False).astype('Int64')
+        return bang.sort_values(['rank', 'country']).reset_index(drop=True)
+    def cfr_trung_binh(self, bat_dau: str | pd.Timestamp, ket_thuc: str | pd.Timestamp) -> float:
+        """Trung bình cộng CFR của quốc gia hợp lệ; mỗi nước một trọng số.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu kỳ, tính cả mốc này.
+            ket_thuc: Ngày kết thúc kỳ, tính cả mốc này.
+
+        Tra ve:
+            Số thực; NaN nếu tỷ lệ không xác định.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        return float(self.xep_hang_cfr(bat_dau, ket_thuc)['cfr'].mean())
+
+    def cfr_gop(self, bat_dau: str | pd.Timestamp, ket_thuc: str | pd.Timestamp) -> float:
+        """CFR từ tổng ca và tử vong của cùng tập quốc gia hợp lệ.
+
+        Tham so:
+            bat_dau: Ngày bắt đầu kỳ, tính cả mốc này.
+            ket_thuc: Ngày kết thúc kỳ, tính cả mốc này.
+
+        Tra ve:
+            Số thực; NaN nếu tỷ lệ không xác định.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        bang = self.xep_hang_cfr(bat_dau, ket_thuc).dropna(subset=['cfr'])
+        return QuocGia.tinh_ty_le(bang['deaths'].sum(), bang['cases'].sum())
+
+    def cfr_theo_thang(self, nam: int | None = None) -> pd.DataFrame:
+        """Bảng chi tiết quốc gia-tháng, dùng lại phương thức của mỗi quốc gia.
+
+        Tham so:
+            nam: Năm cần lọc; None lấy tất cả các năm có trong dữ liệu.
+
+        Tra ve:
+            DataFrame kết quả, không ghi tệp.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        if not self.danh_sach:
+            return pd.DataFrame(columns=['period', 'cases', 'deaths', 'observed_days',
+                                         'cfr', 'iso_code', 'country'])
+        return pd.concat([q.cfr_theo_thang(nam) for q in self.danh_sach], ignore_index=True)
+    
+    def phan_nhom_tiem_chung(self, tai_ngay: str | pd.Timestamp, nguong_cao: float,
+                             nguong_thap: float, toi_da_ngay: int) -> dict[str, 'NhomQuocGia']:
+        """Phân các quốc gia thành bốn nhóm tại một mốc; thành viên có thể thay đổi.
+
+        Tham so:
+            tai_ngay: Ngày mốc để truy xuất báo cáo không đến từ tương lai.
+            nguong_cao: Ngưỡng tối thiểu (%) để xếp nhóm cao.
+            nguong_thap: Ngưỡng trên loại trừ (%) của nhóm thấp.
+            toi_da_ngay: Số ngày lịch tối đa được dùng báo cáo cũ; None dùng cấu hình nếu hỗ trợ.
+
+        Tra ve:
+            Đối tượng hoặc tập kết quả tương ứng với mô tả.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        ds = {k: [] for k in ('high', 'low', 'middle', 'unknown')}
+        for q in self.danh_sach:
+            kq = q.phan_loai_tiem_chung(tai_ngay, nguong_cao, nguong_thap, toi_da_ngay)
+            ds[kq['group']].append(q)
+        return {k: NhomQuocGia(k, v) for k, v in ds.items()}

@@ -839,3 +839,25 @@ def test_vaccine_cau_truc_ket_qua(mau_viet_nam):
         assert phan_loai[khoa] == gia_tri
 
     assert phan_loai["group"] == "high"
+
+from covid19.phan_tich import NhomQuocGia
+
+def test_tao_nhom(mau_sach):
+    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+    assert len(n) == 3
+    assert n['VNM'].ten == 'Vietnam'
+
+def test_nhom_chua_quoc_gia(mau_sach):
+    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+    assert len(n) == 3
+    assert n.chon_nhom('chon',['VNM'])['VNM'] is n['VNM']
+
+def test_nhom_cfr(mau_sach):
+    n = NhomQuocGia.from_dataframe('mau',mau_sach)
+    assert n.cfr_gop('2021-01-01','2021-01-31') == pytest.approx(7/3)
+
+def test_nhom_nguong(mau_sach):
+    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+    kq = n.phan_nhom_tiem_chung('2021-01-01',70,40,14)
+    assert len(kq['high']) == len(kq['low']) == len(kq['middle']) == 1
+    assert kq['high']['VNM'].ten == 'Vietnam'
