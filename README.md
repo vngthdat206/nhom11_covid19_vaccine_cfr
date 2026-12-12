@@ -88,10 +88,17 @@ Chạy các notebook theo thứ tự:
 | [01_Introduction.ipynb](notebooks/01_Introduction.ipynb) | Giới thiệu đề tài, tải và kiểm tra ba tệp CSV nguồn |
 | [02_EDA.ipynb](notebooks/02_EDA.ipynb) | Khảo sát dữ liệu thiếu, trùng lặp, kiểu dữ liệu và khác biệt giữa các nguồn |
 | [03_Preprocessing_Merge.ipynb](notebooks/03_Preprocessing_Merge.ipynb) | Làm sạch, chuẩn hóa địa lý, hợp nhất và đối chiếu dữ liệu |
+| [04_OOP.ipynb](notebooks/04_OOP.ipynb) | Minh họa các lớp `QuocGia`, `NhomQuocGia`, `PhanTichCOVID` và tổng hợp CFR |
 
 NB02 và NB03 cần đủ ba tệp CSV trong `data/raw/`. Các cell đầu notebook thiết lập thư mục làm việc và đường dẫn `src/`; cần chạy trước các cell xử lý.
 
-**Trạng thái chạy NB03:** phần đối chiếu cuối notebook cần `data/interim/kiem_toan.json` và `data/processed/covid19_2020_2022.csv`. Chương trình sinh tệp `chay.py` đang chờ triển khai; lệnh `--giai-doan tat-ca` ghi trong notebook chưa sử dụng được ở phiên bản hiện tại.
+Phần đối chiếu cuối NB03 cần `data/interim/kiem_toan.json`; NB04 đọc bảng sạch `data/processed/covid19_2020_2022.csv`. Sau khi có đủ dữ liệu nguồn, chạy lệnh sau tại thư mục gốc để làm sạch, hợp nhất và tạo các tệp này:
+
+```powershell
+.\.venv\Scripts\python.exe chay.py --giai-doan lam-sach
+```
+
+Nếu notebook còn ghi `--giai-doan tat-ca`, sử dụng `--giai-doan lam-sach` như trên; đây là giai đoạn hiện được hỗ trợ trong `chay.py`.
 
 ### 4. Kiểm tra giao diện package
 
@@ -99,10 +106,10 @@ Tại thư mục gốc, chạy:
 
 ```powershell
 $env:PYTHONPATH = "$PWD\src"
-.\.venv\Scripts\python.exe -c "from covid19 import nap_du_lieu, lam_sach, thong_ke_lam_sach; print('OK')"
+.\.venv\Scripts\python.exe -c "from covid19 import nap_du_lieu, lam_sach, thong_ke_lam_sach, tong_hop; print('OK')"
 ```
 
-Kết quả `OK` xác nhận ba hàm công khai import được. `PYTHONPATH` chỉ áp dụng cho phiên terminal hiện tại; NB02 và NB03 đã thiết lập đường dẫn tương ứng trong các cell đầu.
+Kết quả `OK` xác nhận bốn hàm công khai import được. `PYTHONPATH` chỉ áp dụng cho phiên terminal hiện tại; NB02–NB04 đã thiết lập đường dẫn tương ứng trong các cell đầu.
 
 ## Cấu trúc thư mục
 
@@ -112,7 +119,7 @@ MTH10605_Nhom11_COVID19_Vaccine_and_CFR/
 ├── PHAN_CONG.md
 ├── requirements.txt
 ├── cau_hinh.yaml              # Đường dẫn, lược đồ và quy tắc xử lý
-├── chay.py                    # Điểm vào dòng lệnh, chờ triển khai
+├── chay.py                    # Nạp, làm sạch và tái tạo bảng hợp nhất
 ├── data/
 │   ├── raw/                  # Dữ liệu nguồn
 │   ├── external/             # Dữ liệu bổ trợ
@@ -123,9 +130,10 @@ MTH10605_Nhom11_COVID19_Vaccine_and_CFR/
 │   ├── cau_hinh.py           # Đọc và kiểm tra cấu hình
 │   ├── lop_co_so.py          # Lớp nạp trừu tượng và ngoại lệ
 │   ├── nap.py                # Nạp dữ liệu JHU, OWID
-│   └── lam_sach.py           # Làm sạch và hợp nhất
-├── notebooks/                # Notebook 01–03
-├── tests/du_lieu_mau/         # Thư mục dành cho dữ liệu kiểm thử
+│   ├── lam_sach.py           # Làm sạch và hợp nhất
+│   └── phan_tich.py          # Các lớp phân tích và hàm tổng hợp
+├── notebooks/                # Notebook 01–04
+├── tests/                    # Kiểm thử phân tích và dữ liệu mẫu
 ├── ket_qua/                  # Bảng và hình kết quả
 └── tai_lieu/                 # Đề bài, đăng ký và từ điển dữ liệu
 ```
@@ -143,10 +151,13 @@ CSV nguồn, dữ liệu sinh ra và kết quả xử lý không được đưa 
 | `CauHinh` | `cau_hinh.py` | Đọc và kiểm tra cấu hình YAML |
 | `LamSachDuLieu` | `lam_sach.py` | Làm sạch từng nguồn và thống kê thao tác xử lý |
 | `HopNhatDuLieu` | `lam_sach.py` | Ghép bảng theo mã thực thể và ngày, tạo biến chênh lệch ngày |
+| `QuocGia` | `phan_tich.py` | Quản lý dữ liệu một quốc gia, tính CFR và tra cứu tỷ lệ tiêm chủng |
+| `NhomQuocGia` | `phan_tich.py` | Quản lý nhóm quốc gia, xếp hạng CFR và phân nhóm tiêm chủng |
+| `PhanTichCOVID` | `phan_tich.py` | Điều phối nhóm toàn cầu, Đông Nam Á và cấu hình; tổng hợp dữ liệu theo các cột nhóm |
 
 Hai lớp nạp JHU và OWID kế thừa `NapDuLieu`. Các lỗi dữ liệu được biểu diễn bằng `DuLieuCOVIDError` và các lớp ngoại lệ chuyên biệt trong `lop_co_so.py`.
 
-Package hiện cung cấp ba hàm: `nap_du_lieu`, `lam_sach` và `thong_ke_lam_sach`. Các hàm làm việc với dữ liệu trong bộ nhớ, không tự ghi tệp; hàm làm sạch tạo bảng mới và giữ nguyên đầu vào.
+Package hiện cung cấp bốn hàm: `nap_du_lieu`, `lam_sach`, `thong_ke_lam_sach` và `tong_hop`. Hàm nạp đọc dữ liệu từ tệp; các hàm còn lại xử lý bảng trong bộ nhớ. Các hàm không tự ghi tệp; hàm làm sạch tạo bảng mới và giữ nguyên đầu vào.
 
 ## Quyết định làm sạch dữ liệu
 
@@ -166,6 +177,8 @@ Quy tắc nằm trong [cau_hinh.yaml](cau_hinh.yaml) và [lam_sach.py](src/covid
 
 ## Phạm vi triển khai
 
-Repository hiện có notebook 01–03 cùng các mô-đun cấu hình, nạp, làm sạch và hợp nhất dữ liệu. Các phần tiếp theo gồm chương trình tái tạo bảng sạch, các lớp `QuocGia`, `NhomQuocGia`, `PhanTichCOVID`, kiểm thử, phân tích Q1–Q3 và trực quan hóa.
+Repository hiện có notebook 01–04, các mô-đun cấu hình, nạp, làm sạch, hợp nhất và phân tích dữ liệu. Chương trình `chay.py` hỗ trợ tái tạo bảng sạch và báo cáo kiểm toán. Ba lớp `QuocGia`, `NhomQuocGia`, `PhanTichCOVID` cùng hàm công khai `tong_hop` đã được triển khai, có kiểm thử trong `tests/test_phan_tich.py` và minh họa trong NB04.
+
+Các phần tiếp theo gồm phân tích Q1–Q3, trực quan hóa và kiểm chứng kết quả trên dữ liệu đầy đủ.
 
 Kết quả phân tích sẽ được bổ sung cùng notebook và đầu ra tương ứng sau khi hoàn tất triển khai, kiểm chứng.
