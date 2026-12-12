@@ -14,6 +14,7 @@ from covid19.lop_co_so import (
     ThieuCotError,
 )
 
+from covid19 import tong_hop
 from covid19.cau_hinh import CauHinh
 from covid19.phan_tich import NhomQuocGia, PhanTichCOVID, QuocGia
 
@@ -920,3 +921,32 @@ def test_tong_hop_khoa_khong_hop_le(mau_sach, theo):
     pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
     with pytest.raises(DuLieuCOVIDError):
         pt.tong_hop(mau_sach, theo)
+
+def test_tong_hop_theo_quoc_gia(mau_sach):
+    """Kiểm tra tổng hợp theo quốc gia đúng số liệu và giữ nguyên bảng gốc."""
+    goc = mau_sach.copy(deep=True)
+    bang = tong_hop(mau_sach, ["iso_code"]).set_index("iso_code")
+    assert len(bang) == 3
+    assert bang.loc["VNM", "cases"] == 400
+    assert bang.loc["VNM", "deaths"] == 4
+    assert bang.loc["VNM", "records"] == 4
+    assert bang.loc["VNM", "cfr"] == pytest.approx(1.0)
+    pd.testing.assert_frame_equal(mau_sach, goc)
+
+
+def test_tong_hop_thieu_cot_nhom(mau_sach):
+    """Kiểm tra thiếu cột nhóm phát sinh ThieuCotError."""
+    with pytest.raises(ThieuCotError, match="khong_co"):
+        tong_hop(mau_sach, ["khong_co"])
+
+
+def test_tong_hop_bang_rong(mau_sach):
+    """Kiểm tra bảng rỗng phát sinh DuLieuRongError."""
+    with pytest.raises(DuLieuRongError):
+        tong_hop(mau_sach.iloc[:0], ["iso_code"])
+
+
+def test_tong_hop_cot_toan_thieu(mau_sach):
+    """Kiểm tra cột new_cases toàn giá trị thiếu phát sinh GiaTriThieuError."""
+    with pytest.raises(GiaTriThieuError, match="new_cases"):
+        tong_hop(mau_sach.assign(new_cases=np.nan), ["iso_code"])

@@ -776,3 +776,22 @@ class PhanTichCOVID:
             for tu_vong, ca_mac in zip(bang["deaths"], bang["cases"])
         ]
         return bang
+
+
+# CÁC HÀM CẤP LỚP NGOÀI
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tổng hợp bảng sạch theo các cột được chỉ định.
+
+    Tham so:
+        df: Bảng sạch theo lược đồ COT_PHAN_TICH.
+        theo: Danh sách tên cột nhóm, khác tên các cột kết quả.
+
+    Tra ve:
+        Mỗi nhóm một dòng với cases, deaths, records và cfr (%).
+
+    Ngoai le:
+        ThieuCotError nếu thiếu cột bắt buộc hoặc cột nhóm.
+        DuLieuCOVIDError nếu dữ liệu, khóa nhóm hoặc cấu hình sai.
+    """
+    pt = PhanTichCOVID.from_dataframe(df, CauHinh())
+    return pt.tong_hop(df, theo)
