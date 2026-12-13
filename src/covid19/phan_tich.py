@@ -3,6 +3,7 @@
 import numpy as np
 import pandas as pd
 
+from .cau_hinh import CauHinh
 from .lop_co_so import (
     DuLieuCOVIDError,
     GiaTriThieuError,
@@ -687,3 +688,110 @@ tra).
             kq = q.phan_loai_tiem_chung(tai_ngay, nguong_cao, nguong_thap, toi_da_ngay)
             ds[kq['group']].append(q)
         return {k: NhomQuocGia(k, v) for k, v in ds.items()}
+
+
+
+class PhanTichCOVID:
+    """Điều phối hai nhóm quốc gia và bảng tổng hợp tháng.
+
+    Tham so:
+        toan_cau, dong_nam_a: Hai nhóm dùng chung các QuocGia.
+        cau_hinh: Cấu hình đã kiểm tra.
+
+    Tra ve:
+        Đối tượng PhanTichCOVID.
+
+    Ngoai le:
+        DuLieuCOVIDError nếu dữ liệu đầu vào không hợp lệ.
+    """
+
+    def __init__(self, toan_cau: NhomQuocGia, dong_nam_a: NhomQuocGia,
+                 cau_hinh: CauHinh) -> None:
+        """Lưu hai nhóm và tính bảng quốc gia theo tháng một lần.
+
+        Tham so:
+            toan_cau: Tất cả mã báo cáo trong bảng sạch.
+            dong_nam_a: Các mã thuộc khu vực có trong dữ liệu.
+            cau_hinh: Cấu hình dùng cho lần phân tích này.
+
+        Tra ve:
+            Không trả giá trị.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ.
+        """
+        self.toan_cau = toan_cau
+        self.dong_nam_a = dong_nam_a
+        self.cau_hinh = cau_hinh
+        self._thang = toan_cau.cfr_theo_thang()
+
+    @classmethod
+    def from_dataframe(cls, df: pd.DataFrame, cau_hinh: CauHinh) -> "PhanTichCOVID":
+        """Tạo hai nhóm từ cùng một bảng sạch.
+
+        Tham so:
+            df: Bảng có một dòng cho mỗi mã và ngày.
+            cau_hinh: Cấu hình chứa danh sách mã Đông Nam Á.
+
+        Tra ve:
+            Đối tượng phân tích sẵn sàng để truy vấn.
+
+        Ngoai le:
+            DuLieuCOVIDError nếu bảng rỗng, thiếu cột hoặc sai khóa.
+        """
+        toan_cau = NhomQuocGia.from_dataframe("Toàn cầu", df)
+        cac_ma = cau_hinh["phan_tich"]["dong_nam_a"]
+        dong_nam_a = toan_cau.chon_nhom("Đông Nam Á", cac_ma)
+        return cls(toan_cau, dong_nam_a, cau_hinh)
+
+    def tong_hop(self, df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+        """Cộng ca mắc và tử vong mới rồi tính CFR của từng nhóm.
+
+        Tham so:
+            df: Bảng sạch hoặc tập con cần tổng hợp.
+            theo: Các cột tạo thành khóa nhóm.
+
+        Tra ve:
+            Bảng theo khóa nhóm với cases, deaths, records và cfr (%).
+
+        Ngoai le:
+            ThieuCotError nếu thiếu cột cần dùng.
+            DuLieuCOVIDError nếu bảng hoặc khóa nhóm không hợp lệ.
+        """
+        if not theo:
+            raise DuLieuCOVIDError("Cần ít nhất một cột nhóm.")
+        so_lieu = ["new_cases", "new_deaths"]
+        kiem_tra_bang(df, theo + so_lieu, so_lieu)
+        if len(set(theo)) != len(theo):
+            raise DuLieuCOVIDError("Cột nhóm bị lặp.")
+        if set(theo) & {"cases", "deaths", "records", "cfr"}:
+            raise DuLieuCOVIDError("Hãy đổi tên cột nhóm trùng tên kết quả.")
+        bang = df.groupby(theo, as_index=False, dropna=False, observed=True).agg(
+            cases=("new_cases", "sum"),
+            deaths=("new_deaths", "sum"),
+            records=("new_cases", "size"),
+        )
+        bang["cfr"] = [
+            QuocGia.tinh_ty_le(tu_vong, ca_mac)
+            for tu_vong, ca_mac in zip(bang["deaths"], bang["cases"])
+        ]
+        return bang
+
+
+# CÁC HÀM CẤP LỚP NGOÀI
+def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
+    """Tổng hợp bảng sạch theo các cột được chỉ định.
+
+    Tham so:
+        df: Bảng sạch theo lược đồ COT_PHAN_TICH.
+        theo: Danh sách tên cột nhóm, khác tên các cột kết quả.
+
+    Tra ve:
+        Mỗi nhóm một dòng với cases, deaths, records và cfr (%).
+
+    Ngoai le:
+        ThieuCotError nếu thiếu cột bắt buộc hoặc cột nhóm.
+        DuLieuCOVIDError nếu dữ liệu, khóa nhóm hoặc cấu hình sai.
+    """
+    pt = PhanTichCOVID.from_dataframe(df, CauHinh())
+    return pt.tong_hop(df, theo)

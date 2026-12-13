@@ -13,7 +13,10 @@ from covid19.lop_co_so import (
     KhoaKhongHopLeError,
     ThieuCotError,
 )
-from covid19.phan_tich import QuocGia
+
+from covid19 import tong_hop
+from covid19.cau_hinh import CauHinh
+from covid19.phan_tich import NhomQuocGia, PhanTichCOVID, QuocGia
 
 @pytest.fixture
 def mau_sach() -> pd.DataFrame:
@@ -840,8 +843,6 @@ def test_vaccine_cau_truc_ket_qua(mau_viet_nam):
 
     assert phan_loai["group"] == "high"
 
-from covid19.phan_tich import NhomQuocGia
-
 def test_tao_nhom(mau_sach):
     n = NhomQuocGia.from_dataframe('mau', mau_sach)
     assert len(n) == 3
@@ -860,4 +861,92 @@ def test_nhom_nguong(mau_sach):
     n = NhomQuocGia.from_dataframe('mau', mau_sach)
     kq = n.phan_nhom_tiem_chung('2021-01-01',70,40,14)
     assert len(kq['high']) == len(kq['low']) == len(kq['middle']) == 1
-    assert kq['high']['VNM'].ten == 'Vietnam'
+    assert kq['high']['VNM'].ten == 'Vietnam
+
+#Test PhanTichCOVID
+def test_from_dataframe_dung_chung_quoc_gia(mau_sach):
+    """Kiểm tra hai nhóm dùng chung đối tượng quốc gia và giữ nguyên cấu hình."""
+    cfg = CauHinh()
+    pt = PhanTichCOVID.from_dataframe(mau_sach, cfg)
+    assert pt.cau_hinh is cfg
+    assert pt.dong_nam_a["VNM"] is pt.toan_cau["VNM"]
+
+
+def test_from_dataframe_loc_dung_khu_vuc(mau_sach):
+    """Kiểm tra nhóm Đông Nam Á chỉ chứa các quốc gia thuộc khu vực."""
+    ngoai_nhom = mau_sach.iloc[[0]].assign(iso_code="FRA", country="France")
+    df = pd.concat([mau_sach, ngoai_nhom], ignore_index=True)
+    pt = PhanTichCOVID.from_dataframe(df, CauHinh())
+    assert len(pt.toan_cau) == 4
+    assert {q.iso_code for q in pt.dong_nam_a.danh_sach} == {"VNM", "THA", "SGP"}
+
+
+def test_from_dataframe_bang_thang(mau_sach):
+    """Kiểm tra bảng tháng đủ số dòng, không trùng khóa và đúng tổng ngày quan sát."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    assert len(pt._thang) == 9
+    assert not pt._thang.duplicated(["iso_code", "period"]).any()
+    assert pt._thang["observed_days"].sum() == len(mau_sach)
+
+def test_tong_hop_nhieu_cot(mau_sach):
+    """Kiểm tra tổng hợp theo nhiều cột cho đúng số nhóm và số liệu."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    df = mau_sach.assign(nam=mau_sach["date"].dt.year)
+    bang = pt.tong_hop(df, ["iso_code", "nam"])
+    assert len(bang) == 6
+    assert bang["records"].sum() == len(df)
+    vn = bang.set_index(["iso_code", "nam"]).loc[("VNM", 2021)]
+    assert vn["cases"] == 300
+    assert vn["deaths"] == 3
+
+
+def test_tong_hop_cfr_gop(mau_sach):
+    """Kiểm tra CFR được tính từ tổng ca mắc và tổng tử vong."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    df = mau_sach.iloc[:2].assign(new_cases=[100, 900], new_deaths=[5, 9])
+    bang = pt.tong_hop(df, ["iso_code"])
+    assert bang.loc[0, "cfr"] == pytest.approx(1.4)
+
+
+def test_tong_hop_khong_co_ca(mau_sach):
+    """Kiểm tra CFR là giá trị thiếu khi không có ca mắc."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    df = mau_sach.assign(new_cases=0, new_deaths=0)
+    assert pt.tong_hop(df, ["iso_code"])["cfr"].isna().all()
+
+
+@pytest.mark.parametrize("theo", [[], ["iso_code", "iso_code"], ["deaths"]])
+def test_tong_hop_khoa_khong_hop_le(mau_sach, theo):
+    """Kiểm tra khóa nhóm không hợp lệ phát sinh DuLieuCOVIDError."""
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    with pytest.raises(DuLieuCOVIDError):
+        pt.tong_hop(mau_sach, theo)
+
+def test_tong_hop_theo_quoc_gia(mau_sach):
+    """Kiểm tra tổng hợp theo quốc gia đúng số liệu và giữ nguyên bảng gốc."""
+    goc = mau_sach.copy(deep=True)
+    bang = tong_hop(mau_sach, ["iso_code"]).set_index("iso_code")
+    assert len(bang) == 3
+    assert bang.loc["VNM", "cases"] == 400
+    assert bang.loc["VNM", "deaths"] == 4
+    assert bang.loc["VNM", "records"] == 4
+    assert bang.loc["VNM", "cfr"] == pytest.approx(1.0)
+    pd.testing.assert_frame_equal(mau_sach, goc)
+
+
+def test_tong_hop_thieu_cot_nhom(mau_sach):
+    """Kiểm tra thiếu cột nhóm phát sinh ThieuCotError."""
+    with pytest.raises(ThieuCotError, match="khong_co"):
+        tong_hop(mau_sach, ["khong_co"])
+
+
+def test_tong_hop_bang_rong(mau_sach):
+    """Kiểm tra bảng rỗng phát sinh DuLieuRongError."""
+    with pytest.raises(DuLieuRongError):
+        tong_hop(mau_sach.iloc[:0], ["iso_code"])
+
+
+def test_tong_hop_cot_toan_thieu(mau_sach):
+    """Kiểm tra cột new_cases toàn giá trị thiếu phát sinh GiaTriThieuError."""
+    with pytest.raises(GiaTriThieuError, match="new_cases"):
+        tong_hop(mau_sach.assign(new_cases=np.nan), ["iso_code"])
