@@ -72,13 +72,23 @@ def ve_q1(thang: pd.DataFrame) -> Figure:
     Ngoai le:
         Khong chu dong phat sinh.
     """
-    fig, ax = plt.subplots(figsize=(9, 4))
+    fig, ax = plt.subplots(figsize=(11, 5))
     x = range(len(thang))
 
-    ax.bar(x, thang["mean_cfr"], label="CFR trung bình")
+    cot = ax.bar(
+        x, thang["mean_cfr"],
+        color="steelblue",
+        label="CFR trung bình",
+    )
+
+    if thang["mean_cfr"].notna().any():
+        vi_tri_max = thang["mean_cfr"].argmax()
+        cot[vi_tri_max].set_color("midnightblue")
+
+    ax.bar_label(cot, fmt="%.2f", padding=3)
 
     ax.scatter(
-        x, thang["pooled_cfr"],
+        [i + 0.28 for i in x], thang["pooled_cfr"],
         color="darkorange", marker="D", label="CFR gộp",
     )
 
@@ -91,6 +101,9 @@ def ve_q1(thang: pd.DataFrame) -> Figure:
         title="Diễn biến CFR theo tháng",
     )
     ax.set_ylim(bottom=0)
+    ax.set_axisbelow(True)
+    ax.grid(axis="y", linestyle="--", alpha=0.3)
+    ax.margins(y=0.12)
     ax.legend()
     fig.tight_layout()
 
