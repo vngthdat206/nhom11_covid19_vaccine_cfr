@@ -1,6 +1,7 @@
 """Các hàm phân tích câu hỏi Q2."""
 
 import pandas as pd
+import numpy as np
 from covid19.phan_tich import PhanTichCOVID
 
 
@@ -65,3 +66,64 @@ def chi_tiet_q2(
         [bang.reset_index(drop=True), phan_nhom],
         axis=1,
     )
+
+def tra_loi_q2(pt: PhanTichCOVID, toi_da_ngay: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+    """So sánh từng tháng và toàn kỳ trên những tháng có cả hai nhóm hợp lệ.
+
+    Tham so:
+        toi_da_ngay: Số ngày lịch tối đa được dùng báo cáo cũ; None dùng cấu hình nếu hỗ trợ.
+
+    Tra ve:
+        Bảng chi tiết, bảng theo tháng và từ điển toàn kỳ.
+
+    Ngoai le:
+        Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+    """
+    chi_tiet = chi_tiet_q2(pt, toi_da_ngay)
+    rows = []
+
+    for period, bang in chi_tiet.groupby('period'):
+        high = bang[bang['group'].eq('high')].dropna(subset=['cfr'])
+        low = bang[bang['group'].eq('low')].dropna(subset=['cfr'])
+        cao, thap = high.cfr.mean(), low.cfr.mean()
+
+        rows.append({
+            'period': period,
+            'high_assigned': int(bang['group'].eq('high').sum()),
+            'low_assigned': int(bang['group'].eq('low').sum()),
+            'high_valid': len(high),
+            'low_valid': len(low),
+            'middle': int(bang['group'].eq('middle').sum()),
+            'unknown': int(bang['group'].eq('unknown').sum()),
+            'high_mean_cfr': cao,
+            'low_mean_cfr': thap,
+            'ratio_low_high': (
+                thap / cao if pd.notna(cao) and cao > 0 else np.nan
+            ),
+            'comparable': len(high) > 0 and len(low) > 0
+        })
+
+    thang = pd.DataFrame(rows, columns=[
+        'period', 'high_assigned', 'low_assigned',
+        'high_valid', 'low_valid', 'middle', 'unknown',
+        'high_mean_cfr', 'low_mean_cfr', 'ratio_low_high', 'comparable'
+    ])
+
+    chung = thang.loc[thang['comparable'].eq(True), 'period']
+    mau = chi_tiet[chi_tiet['period'].isin(chung)].dropna(subset=['cfr'])
+    cao = mau[mau['group'].eq('high')]
+    thap = mau[mau['group'].eq('low')]
+    hc, lc = cao.cfr.mean(), thap.cfr.mean()
+
+    kq = {
+        'common_months': int(len(chung)),
+        'high_country_months': int(len(cao)),
+        'low_country_months': int(len(thap)),
+        'high_countries': int(cao.iso_code.nunique()),
+        'low_countries': int(thap.iso_code.nunique()),
+        'high_mean_cfr': float(hc),
+        'low_mean_cfr': float(lc),
+        'ratio_low_high': float(lc / hc) if hc > 0 else np.nan
+    }
+
+    return chi_tiet, thang, kq
