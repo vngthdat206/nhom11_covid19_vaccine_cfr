@@ -12,3 +12,9 @@ def tra_loi_q3(pt: PhanTichCOVID) -> pd.DataFrame:
     bang['difference_vs_vn_pp'] = bang['cfr'] - cfr_vn
     bang['ratio_vs_vn'] = bang['cfr'] / cfr_vn if cfr_vn > 0 else np.nan
     return bang
+
+def theo_nam_q3(pt: PhanTichCOVID) -> pd.DataFrame:
+    bang = [q.cfr_theo_nam() for q in pt.dong_nam_a.danh_sach]
+    return pd.concat(bang, ignore_index=True) if bang else pd.DataFrame(
+        columns=['period', 'cases', 'deaths', 'observed_days',
+                 'cfr', 'iso_code', 'country'])
