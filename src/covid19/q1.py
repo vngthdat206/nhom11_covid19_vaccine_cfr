@@ -1,4 +1,6 @@
+import matplotlib.pyplot as plt
 import pandas as pd
+from matplotlib.figure import Figure
 
 from covid19.phan_tich import PhanTichCOVID, QuocGia
 
@@ -56,3 +58,40 @@ def tra_loi_q1(pt: PhanTichCOVID) -> pd.DataFrame:
         "countries_invalid", "mean_cfr", "median_cfr",
         "pooled_cfr", "max_cfr",
     ])
+
+
+def ve_q1(thang: pd.DataFrame) -> Figure:
+    """Ve bieu do dien bien CFR theo thang.
+
+    Tham so:
+        thang: bang thong ke CFR theo thang.
+
+    Tra ve:
+        Doi tuong Figure chua bieu do CFR.
+
+    Ngoai le:
+        Khong chu dong phat sinh.
+    """
+    fig, ax = plt.subplots(figsize=(9, 4))
+    x = range(len(thang))
+
+    ax.bar(x, thang["mean_cfr"], label="CFR trung bình")
+
+    ax.scatter(
+        x, thang["pooled_cfr"],
+        color="darkorange", marker="D", label="CFR gộp",
+    )
+
+    ax.set_xticks(
+        x, thang["period"].dt.strftime("%m/%Y"), rotation=45,
+    )
+    ax.set(
+        xlabel="Tháng",
+        ylabel="CFR (%)",
+        title="Diễn biến CFR theo tháng",
+    )
+    ax.set_ylim(bottom=0)
+    ax.legend()
+    fig.tight_layout()
+
+    return fig
