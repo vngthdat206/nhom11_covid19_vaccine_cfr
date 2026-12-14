@@ -861,7 +861,7 @@ def test_nhom_nguong(mau_sach):
     n = NhomQuocGia.from_dataframe('mau', mau_sach)
     kq = n.phan_nhom_tiem_chung('2021-01-01',70,40,14)
     assert len(kq['high']) == len(kq['low']) == len(kq['middle']) == 1
-    assert kq['high']['VNM'].ten == 'Vietnam
+    assert kq['high']['VNM'].ten == 'Vietnam'
 
 #Test PhanTichCOVID
 def test_from_dataframe_dung_chung_quoc_gia(mau_sach):
