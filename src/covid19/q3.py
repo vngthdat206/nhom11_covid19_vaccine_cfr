@@ -18,3 +18,31 @@ def theo_nam_q3(pt: PhanTichCOVID) -> pd.DataFrame:
     return pd.concat(bang, ignore_index=True) if bang else pd.DataFrame(
         columns=['period', 'cases', 'deaths', 'observed_days',
                  'cfr', 'iso_code', 'country'])
+        
+import matplotlib.pyplot as plt
+
+
+def ve_hang_q3(hang, iso_vn):
+    bang = hang.dropna(subset=['rank']).sort_values('rank')
+    fig, ax = plt.subplots(figsize=(8, 5))
+    mau = ['#bd6f24' if ma == iso_vn else '#549a99'
+           for ma in bang.iso_code]
+    ax.barh(bang.country, bang.cfr, color=mau)
+    ax.invert_yaxis()
+    ax.set(xlabel='CFR toàn kỳ (%)', title='CFR tại Đông Nam Á')
+    fig.tight_layout()
+    return fig
+
+
+def ve_nam_q3(nam):
+    fig, ax = plt.subplots(figsize=(7, 5))
+    if not nam.empty:
+        grid = nam.assign(year=nam.period.dt.year).pivot(
+            index='country', columns='year', values='cfr')
+        im = ax.imshow(grid, aspect='auto', cmap='YlGnBu')
+        ax.set_xticks(range(len(grid.columns)), grid.columns)
+        ax.set_yticks(range(len(grid)), grid.index)
+        fig.colorbar(im, ax=ax, label='CFR (%)')
+    ax.set_title('CFR từng nước qua các năm')
+    fig.tight_layout()
+    return fig
