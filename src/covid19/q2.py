@@ -2,6 +2,8 @@
 
 import pandas as pd
 import numpy as np
+import matplotlib.pyplot as plt
+
 from covid19.phan_tich import PhanTichCOVID
 
 
@@ -127,3 +129,46 @@ def tra_loi_q2(pt: PhanTichCOVID, toi_da_ngay: int | None = None) -> tuple[pd.Da
     }
 
     return chi_tiet, thang, kq
+
+def ve_nhom_q2(thang):
+    fig, ax = plt.subplots(figsize=(11, 4))
+    x = np.arange(len(thang))
+
+    for col, offset, ten in [
+        ('high_mean_cfr', -0.2, 'Tiêm cao'),
+        ('low_mean_cfr', 0.2, 'Tiêm thấp')
+    ]:
+        y = thang[col]
+        ax.bar(x + offset, y, width=0.38, label=ten)
+
+        thieu = y.isna()
+        ax.scatter(
+            x[thieu] + offset,
+            np.zeros(thieu.sum()),
+            marker='x',
+            color='gray'
+        )
+
+    ax.set_xticks(x, thang.period.dt.strftime('%m/%y'), rotation=60)
+    ax.set(ylabel='CFR (%)', title='CFR từng nhóm (×: thiếu dữ liệu)')
+    ax.legend()
+    fig.tight_layout()
+
+    return fig
+
+
+def ve_ty_so_q2(thang):
+    fig, ax = plt.subplots(figsize=(9, 4))
+
+    ax.plot(thang.period, thang.ratio_low_high, marker='o')
+    ax.axhline(1, linestyle='--', color='gray')
+    ax.set(
+        xlabel='Tháng',
+        ylabel='Tỷ số thấp/cao (lần)',
+        title='So sánh CFR giữa hai nhóm tiêm chủng'
+    )
+
+    fig.autofmt_xdate()
+    fig.tight_layout()
+
+    return fig
