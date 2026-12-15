@@ -16,11 +16,9 @@ def tao_pt(df):
     return PhanTichCOVID.from_dataframe(df, CauHinh())
 
 
-from covid19.q2 import tra_loi_q2
-
 
 def test_nguong_va_moc(mau):
-    ct, thang, kq = tra_loi_q2(tao_pt(mau))
+    ct, thang, kq = tao_pt(mau).tra_loi_q2()
     jan = ct[ct.period.eq('2021-01-01')].set_index('iso_code')
 
     assert jan.loc['VNM', 'rate'] == 70
@@ -31,7 +29,7 @@ def test_nguong_va_moc(mau):
 
 
 def test_thieu_nhom(mau):
-    _, _, kq = tra_loi_q2(tao_pt(mau[mau.iso_code.eq('VNM')]))
+    _, _, kq = tao_pt(mau[mau.iso_code.eq('VNM')]).tra_loi_q2()
 
     assert kq['common_months'] == 0
     assert pd.isna(kq['ratio_low_high'])

@@ -2,8 +2,11 @@ import argparse
 import json
 import logging
 from pathlib import Path
+import platform
 import sys
+import time
 
+import numpy as np
 import pandas as pd
 
 from src.covid19.cau_hinh import CauHinh
@@ -14,6 +17,8 @@ from src.covid19.lam_sach import (
     HopNhatDuLieu,
     KHOA_THONG_KE,
 )
+from src.covid19.phan_tich import PhanTichCOVID
+from src.covid19.bieu_do import BieuDoCOVID
 
 
 def ghi_json(path: Path, noi_dung: dict) -> None:
@@ -139,44 +144,79 @@ def xu_ly(
     return bang, audit
 
 
+def phan_tich(bang: pd.DataFrame, cau_hinh: CauHinh) -> tuple[PhanTichCOVID, list[str], dict]:
+    """Tạo bảng Q1–Q3 và phân tích độ nhạy của Q2."""
+    path = Path(cau_hinh['duong_dan']['ket_qua']) / 'bang'; path.mkdir(parents=True, exist_ok=True)
+    model = PhanTichCOVID.from_dataframe(bang, cau_hinh)
+    chi_tiet_q2, q2, kq_q2 = model.tra_loi_q2()
+    do_nhay = []
+    for age in cau_hinh['tiem_chung']['kiem_tra_do_nhay']:
+        kq = kq_q2 if age == cau_hinh['tiem_chung']['so_ngay_du_lieu_toi_da'] else model.tra_loi_q2(age)[2]
+        do_nhay.append({'max_age_days': age, **kq})
+    tables = {'q1_quoc_gia_thang': model.chi_tiet_q1(), 'q1_theo_thang': model.tra_loi_q1(),
+              'q2_quoc_gia_thang': chi_tiet_q2, 'q2_theo_thang': q2,
+              'q2_toan_ky': pd.DataFrame([kq_q2]), 'q2_do_nhay': pd.DataFrame(do_nhay),
+              'q3_xep_hang': model.tra_loi_q3(),
+              'q3_theo_nam': model.theo_nam_q3()}
+    files = []
+    for ten, table in tables.items():
+        file = path / f'{ten}.csv'; table.to_csv(file, index=False); files.append(file.as_posix())
+        logging.info('Phân tích %s: %d dòng', ten, len(table))
+    return model, files, model.tra_loi_tat_ca()
+
+
 def main() -> int:
-    parser = argparse.ArgumentParser()
-    parser.add_argument(
-        "--giai-doan",
-        choices=["nap", "lam-sach"],
-        default="lam-sach",
-    )
-    parser.add_argument(
-        "--cau-hinh",
-        default="cau_hinh.yaml",
-    )
+    """Nhận tham số, chạy từng giai đoạn và ghi kết quả cuối."""
+    parser = argparse.ArgumentParser(description='Phân tích COVID-19 và vaccine')
+    parser.add_argument('--giai-doan', choices=['nap', 'lam-sach', 'phan-tich', 'bieu-do', 'tat-ca'],
+                        default='tat-ca')
+    parser.add_argument('--cau-hinh', default='cau_hinh.yaml')
     args = parser.parse_args()
-
+    start = time.perf_counter()
     try:
-        cfg = CauHinh(args.cau_hinh)
-        out = Path(cfg["duong_dan"]["ket_qua"])
-        out.mkdir(parents=True, exist_ok=True)
-
-        logging.basicConfig(
-            filename=out / "nhat_ky.log",
-            encoding="utf-8",
-            level=logging.INFO,
-        )
-
-        raw = nap(cfg)
-        print("[xong] nap")
-
-        if args.giai_doan == "lam-sach":
-            xu_ly(raw, cfg)
-            print("[xong] lam-sach")
-
+        cfg = CauHinh(args.cau_hinh); p = cfg['duong_dan']
+        out = Path(p['ket_qua']); out.mkdir(parents=True, exist_ok=True)
+        logging.basicConfig(filename=out / 'nhat_ky.log', encoding='utf-8', level=logging.INFO,
+                            format='%(asctime)s %(levelname)s %(message)s', filemode='w')
+        logging.info('Bắt đầu %s', args.giai_doan)
+        np.random.seed(cfg['seed'])
+        if args.giai_doan in ('nap', 'lam-sach', 'tat-ca'):
+            raw = nap(cfg); print('[xong] nap')
+            if args.giai_doan == 'nap':
+                return 0
+            bang, audit = xu_ly(raw, cfg); print('[xong] lam-sach')
+            if args.giai_doan == 'lam-sach':
+                return 0
+        else:
+            bang = pd.read_csv(p['processed'], parse_dates=['date'], low_memory=False)
+            audit = json.loads((Path(p['interim']) / 'kiem_toan.json').read_text(encoding='utf-8'))
+        if args.giai_doan in ('phan-tich', 'tat-ca'):
+            model, files, kq = phan_tich(bang, cfg); print('[xong] phan-tich')
+        else:
+            model = PhanTichCOVID.from_dataframe(bang, cfg)
+            files = sorted(f.as_posix() for f in (out / 'bang').glob('*.csv'))
+            kq = model.tra_loi_tat_ca()
+        if args.giai_doan in ('bieu-do', 'tat-ca'):
+            hinh = [f.as_posix() for f in BieuDoCOVID(model, out / 'hinh').ve_tat_ca()]
+            print('[xong] bieu-do')
+        else:
+            hinh = sorted(f.as_posix() for f in (out / 'hinh').glob('*.png'))
+        summary = {'nhom': cfg['nhom'], 'thanh_vien': cfg['thanh_vien'], 'cau_hoi': cfg['cau_hoi'],
+                   'nguon_du_lieu': [{'ten': k, 'loai': 'csv', 'duong_dan': p[k]}
+                                     for k in ['cases', 'deaths', 'vaccinations']],
+                   'so_dong_tho': audit['so_dong_tho'], 'so_dong_sach': audit['so_dong_sach'],
+                   'thong_ke_lam_sach': audit['thong_ke_lam_sach'], 'ket_qua': kq,
+                   'hinh': hinh, 'bang': files, 'seed': cfg['seed'],
+                   'phien_ban_python': platform.python_version(),
+                   'thoi_gian_chay_giay': round(time.perf_counter()-start, 2)}
+        ghi_json(out / 'tom_tat.json', summary)
+        logging.info('Hoàn tất: %.2f giây', time.perf_counter()-start)
         return 0
-
-    except (DuLieuCOVIDError, OSError, ValueError, KeyError, TypeError) as loi:
-        logging.error("%s", loi)
-        print(f"Loi: {loi}", file=sys.stderr)
+    except (DuLieuCOVIDError, OSError, ValueError, KeyError, TypeError, pd.errors.ParserError) as loi:
+        logging.error('%s', loi)
+        print(f'Lỗi: {loi}', file=sys.stderr)
         return 1
 
 
-if __name__ == "__main__":
+if __name__ == '__main__':
     sys.exit(main())
