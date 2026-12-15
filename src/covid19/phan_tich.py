@@ -776,8 +776,229 @@ class PhanTichCOVID:
             for tu_vong, ca_mac in zip(bang["deaths"], bang["cases"])
         ]
         return bang
+    def chi_tiet_q1(self) -> pd.DataFrame:
+        """Lap bang CFR quoc gia theo thang trong nam Q1.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Bang CFR cua tung quoc gia theo thang trong nam Q1.
+
+        Ngoai le:
+            Khong chu dong phat sinh.
+        """
+        nam = self.cau_hinh["phan_tich"]["nam_q1"]
+        return self._thang[self._thang["period"].dt.year.eq(nam)].copy()
 
 
+    def tra_loi_q1(self) -> pd.DataFrame:
+        """Tong hop cac chi so CFR theo tung thang.
+
+        Tham so:
+            Khong co.
+
+        Tra ve:
+            Bang thong ke CFR trung binh, trung vi va gop theo thang.
+
+        Ngoai le:
+            Khong chu dong phat sinh.
+        """
+        ket_qua = []
+
+        for period, bang in self.chi_tiet_q1().groupby("period"):
+            hop_le = bang.dropna(subset=["cfr"])
+
+            ket_qua.append({
+                "period": period,
+                "countries_total": len(bang),
+                "countries_valid": len(hop_le),
+                "countries_invalid": len(bang) - len(hop_le),
+                "mean_cfr": hop_le["cfr"].mean(),
+                "median_cfr": hop_le["cfr"].median(),
+                "pooled_cfr": QuocGia.tinh_ty_le(
+                    hop_le["deaths"].sum(),
+                    hop_le["cases"].sum(),
+                ),
+                "max_cfr": hop_le["cfr"].max(),
+            })
+
+        return pd.DataFrame(ket_qua, columns=[
+            "period", "countries_total", "countries_valid",
+            "countries_invalid", "mean_cfr", "median_cfr",
+            "pooled_cfr", "max_cfr",
+        ])  
+    def chi_tiet_q2(
+        self,
+        toi_da_ngay: int | None = None,
+    ) -> pd.DataFrame:
+        """Lấy nhóm tại đầu tháng cho từng quốc gia-tháng.
+
+        Lưu cả ngày báo cáo vaccine và độ cũ của báo cáo.
+
+        Tham số:
+            toi_da_ngay: Số ngày tối đa chấp nhận báo cáo cũ.
+                Nếu là None, sử dụng giá trị trong cấu hình.
+
+        Trả về:
+            DataFrame chứa CFR theo quốc gia-tháng và thông tin
+            phân nhóm tiêm chủng, không ghi tệp.
+        """
+        p = self.cau_hinh["phan_tich"]
+        t = self.cau_hinh["tiem_chung"]
+
+        age = (
+            t["so_ngay_du_lieu_toi_da"]
+            if toi_da_ngay is None
+            else toi_da_ngay
+        )
+
+        thang = self._thang
+        bang = thang[
+            thang["period"].between(
+                pd.Timestamp(p["bat_dau_q2"]),
+                pd.Timestamp(p["ket_thuc_q2"]),
+            )
+        ].copy()
+
+        nhom = []
+
+        for dong in bang.itertuples(index=False):
+            q = self.toan_cau[dong.iso_code]
+
+            kq = q.phan_loai_tiem_chung(
+                dong.period,
+                t["nguong_cao"],
+                t["nguong_thap"],
+                age,
+            )
+
+            if q.iso_code in t["loai_q2_khong_chac_pham_vi"]:
+                kq["group"] = "unknown"
+                kq["status"] = "scope_uncertain"
+
+            nhom.append(kq)
+
+        phan_nhom = pd.DataFrame(
+            nhom,
+            columns=["rate", "report_date", "age_days", "status", "group"],
+        )
+
+        return pd.concat(
+            [bang.reset_index(drop=True), phan_nhom],
+            axis=1,
+        )
+
+    def tra_loi_q2(self, toi_da_ngay: int | None = None) -> tuple[pd.DataFrame, pd.DataFrame, dict]:
+        """So sánh từng tháng và toàn kỳ trên những tháng có cả hai nhóm hợp lệ.
+
+        Tham so:
+            toi_da_ngay: Số ngày lịch tối đa được dùng báo cáo cũ; None dùng cấu hình nếu hỗ trợ.
+
+        Tra ve:
+            Bảng chi tiết, bảng theo tháng và từ điển toàn kỳ.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        chi_tiet = self.chi_tiet_q2(toi_da_ngay)
+        rows = []
+
+        for period, bang in chi_tiet.groupby('period'):
+            high = bang[bang['group'].eq('high')].dropna(subset=['cfr'])
+            low = bang[bang['group'].eq('low')].dropna(subset=['cfr'])
+            cao, thap = high.cfr.mean(), low.cfr.mean()
+
+            rows.append({
+                'period': period,
+                'high_assigned': int(bang['group'].eq('high').sum()),
+                'low_assigned': int(bang['group'].eq('low').sum()),
+                'high_valid': len(high),
+                'low_valid': len(low),
+                'middle': int(bang['group'].eq('middle').sum()),
+                'unknown': int(bang['group'].eq('unknown').sum()),
+                'high_mean_cfr': cao,
+                'low_mean_cfr': thap,
+                'ratio_low_high': (
+                    thap / cao if pd.notna(cao) and cao > 0 else np.nan
+                ),
+                'comparable': len(high) > 0 and len(low) > 0
+            })
+
+        thang = pd.DataFrame(rows, columns=[
+            'period', 'high_assigned', 'low_assigned',
+            'high_valid', 'low_valid', 'middle', 'unknown',
+            'high_mean_cfr', 'low_mean_cfr', 'ratio_low_high', 'comparable'
+        ])
+
+        chung = thang.loc[thang['comparable'].eq(True), 'period']
+        mau = chi_tiet[chi_tiet['period'].isin(chung)].dropna(subset=['cfr'])
+        cao = mau[mau['group'].eq('high')]
+        thap = mau[mau['group'].eq('low')]
+        hc, lc = cao.cfr.mean(), thap.cfr.mean()
+
+        kq = {
+            'common_months': int(len(chung)),
+            'high_country_months': int(len(cao)),
+            'low_country_months': int(len(thap)),
+            'high_countries': int(cao.iso_code.nunique()),
+            'low_countries': int(thap.iso_code.nunique()),
+            'high_mean_cfr': float(hc),
+            'low_mean_cfr': float(lc),
+            'ratio_low_high': float(lc / hc) if hc > 0 else np.nan
+        }
+
+        return chi_tiet, thang, kq
+    def tra_loi_q3(self) -> pd.DataFrame:
+        """Xếp hạng CFR Đông Nam Á trong toàn kỳ và so sánh chênh lệch với Việt Nam."""
+        p = self.cau_hinh['phan_tich']
+        bang = self.dong_nam_a.xep_hang_cfr(p['bat_dau'], p['ket_thuc'])
+        vn = bang.loc[bang['iso_code'].eq(p['iso_viet_nam']), 'cfr']
+        cfr_vn = vn.iloc[0] if len(vn) else np.nan
+        bang['difference_vs_vn_pp'] = bang['cfr'] - cfr_vn
+        bang['ratio_vs_vn'] = bang['cfr'] / cfr_vn if cfr_vn > 0 else np.nan
+        return bang
+
+    def theo_nam_q3(self) -> pd.DataFrame:
+        bang = [q.cfr_theo_nam() for q in self.dong_nam_a.danh_sach]
+        return pd.concat(bang, ignore_index=True) if bang else pd.DataFrame(
+            columns=['period', 'cases', 'deaths', 'observed_days',
+                     'cfr', 'iso_code', 'country'])
+    
+    def tra_loi_tat_ca(self) -> dict[str, object]:
+        """Trả kết quả số cốt lõi; None thay cho tỷ lệ không xác định trong JSON.
+
+        Tham so:
+            Không có tham số ngoài self/cls.
+
+        Tra ve:
+            Từ điển kết quả số và chuỗi, None nếu không xác định.
+
+        Ngoai le:
+            Không chủ động phát sinh ngoại lệ riêng; lỗi đầu vào/IO được xử lý ở tầng gọi.
+        """
+        q1 = self.tra_loi_q1().dropna(subset=['mean_cfr'])
+        _, _, q2 = self.tra_loi_q2()
+        q3 = self.tra_loi_q3()
+        vn = q3[q3.iso_code.eq(self.cau_hinh['phan_tich']['iso_viet_nam'])]
+        khac = q3[~q3.iso_code.eq(self.cau_hinh['phan_tich']['iso_viet_nam'])]
+        peak = q1.loc[q1.mean_cfr.idxmax()] if len(q1) else None
+        low = q1.loc[q1.mean_cfr.idxmin()] if len(q1) else None
+        kq = {'q1_thang_cao_nhat': peak.period.strftime('%Y-%m') if peak is not None else None,
+              'q1_cfr_cao_nhat': peak.mean_cfr if peak is not None else None,
+              'q1_thang_thap_nhat': low.period.strftime('%Y-%m') if low is not None else None,
+              'q1_cfr_thap_nhat': low.mean_cfr if low is not None else None,
+              **{f'q2_{k}': v for k, v in q2.items()},
+              'q3_viet_nam_rank': vn['rank'].iloc[0] if len(vn) else None,
+              'q3_viet_nam_cfr': vn['cfr'].iloc[0] if len(vn) else None,
+              'q3_so_nuoc_co_cfr': int(q3.cfr.notna().sum()),
+              'q3_cfr_tb_10_nuoc_con_lai': khac.cfr.mean(),
+              'q3_chenh_lech_vn_vs_con_lai_pp': (
+                  vn['cfr'].iloc[0] - khac.cfr.mean() if len(vn) else None)}
+        return {k: (None if pd.isna(v) else v.item() if isinstance(v, np.generic) else v)
+                for k, v in kq.items()}
+
+        
 # CÁC HÀM CẤP LỚP NGOÀI
 def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
     """Tổng hợp bảng sạch theo các cột được chỉ định.
@@ -795,3 +1016,17 @@ def tong_hop(df: pd.DataFrame, theo: list[str]) -> pd.DataFrame:
     """
     pt = PhanTichCOVID.from_dataframe(df, CauHinh())
     return pt.tong_hop(df, theo)
+
+def tra_loi_cau_hoi(df: pd.DataFrame) -> dict[str, object]:
+    """Trả kết quả Q1–Q3 từ bảng sạch, không ghi tệp.
+
+    Tham so:
+        df: Bảng dữ liệu đầu vào; không thay đổi đối tượng được truyền.
+
+    Tra ve:
+        Từ điển kết quả số và chuỗi, None nếu không xác định.
+
+    Ngoai le:
+        DuLieuCOVIDError: bảng không đạt lược đồ đầu vào.
+    """
+    return PhanTichCOVID.from_dataframe(df, CauHinh()).tra_loi_tat_ca()
