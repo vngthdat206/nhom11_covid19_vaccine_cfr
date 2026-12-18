@@ -6,6 +6,8 @@ import numpy as np
 import pandas as pd
 import pytest
 
+from covid19 import tong_hop, tra_loi_cau_hoi
+from covid19.cau_hinh import CauHinh
 from covid19.lop_co_so import (
     DuLieuCOVIDError,
     DuLieuRongError,
@@ -13,19 +15,13 @@ from covid19.lop_co_so import (
     KhoaKhongHopLeError,
     ThieuCotError,
 )
-
-from covid19 import tong_hop
-from covid19.cau_hinh import CauHinh
 from covid19.phan_tich import NhomQuocGia, PhanTichCOVID, QuocGia
+
 
 @pytest.fixture
 def mau_sach() -> pd.DataFrame:
     """Đọc bảng dữ liệu mẫu phục vụ kiểm thử."""
-    duong_dan = (
-        Path(__file__).parent
-        / "du_lieu_mau"
-        / "processed.csv"
-    )
+    duong_dan = Path(__file__).parent / "du_lieu_mau" / "processed.csv"
 
     return pd.read_csv(
         duong_dan,
@@ -36,9 +32,7 @@ def mau_sach() -> pd.DataFrame:
 @pytest.fixture
 def mau_viet_nam(mau_sach) -> pd.DataFrame:
     """Lấy các bản ghi Việt Nam từ bảng dữ liệu mẫu."""
-    return mau_sach.loc[
-        mau_sach["iso_code"] == "VNM"
-    ].copy()
+    return mau_sach.loc[mau_sach["iso_code"] == "VNM"].copy()
 
 
 # H1. Khởi tạo quốc gia
@@ -140,7 +134,7 @@ def test_cfr_theo_thang_khong_co_ca_mac(mau_viet_nam):
 
 
 # H4. Tra cứu và phân loại tiêm chủng
-def test_vaccine_bao_cao_gan_nhat(mau_viet_nam):
+def test_ty_le_tiem_chung_bao_cao_gan_nhat(mau_viet_nam):
     q = QuocGia(mau_viet_nam)
     kq = q.ty_le_tiem_chung("2021-01-16", 14)
 
@@ -150,7 +144,7 @@ def test_vaccine_bao_cao_gan_nhat(mau_viet_nam):
     assert kq["status"] == "valid"
 
 
-def test_vaccine_thieu_hoac_qua_cu(mau_viet_nam):
+def test_ty_le_tiem_chung_thieu_hoac_qua_cu(mau_viet_nam):
     q = QuocGia(mau_viet_nam)
     chua_co = q.phan_loai_tiem_chung("2020-12-31", 70, 40, 14)
     qua_cu = q.phan_loai_tiem_chung("2021-01-17", 70, 40, 14)
@@ -161,7 +155,7 @@ def test_vaccine_thieu_hoac_qua_cu(mau_viet_nam):
     assert chua_co["group"] == qua_cu["group"] == "unknown"
 
 
-def test_vaccine_ty_le_ngoai_pham_vi(mau_viet_nam):
+def test_ty_le_tiem_chung_ty_le_ngoai_pham_vi(mau_viet_nam):
     for ty_le in [-5, 105]:
         bang = mau_viet_nam.copy()
         bang.loc[bang["date"] == "2021-01-01", "vaccination_rate"] = ty_le
@@ -171,7 +165,7 @@ def test_vaccine_ty_le_ngoai_pham_vi(mau_viet_nam):
         assert kq["group"] == "unknown"
 
 
-def test_vaccine_phan_loai_theo_nguong(mau_sach, mau_viet_nam):
+def test_ty_le_tiem_chung_phan_loai_theo_nguong(mau_sach, mau_viet_nam):
     # Ngày 01/01/2021, VNM đạt 70%, THA đạt 39,9% và SGP đạt 40% trong bảng mẫu.
     cac_nhom = {"VNM": "high", "THA": "low", "SGP": "middle"}
     for ma, nhom in cac_nhom.items():
@@ -185,27 +179,31 @@ def test_vaccine_phan_loai_theo_nguong(mau_sach, mau_viet_nam):
         viet_nam.phan_loai_tiem_chung("2021-01-01", 40, 70, 14)
 
 
-def test_tao_nhom(mau_sach):
-    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+def test_from_dataframe_tao_nhom(mau_sach):
+    n = NhomQuocGia.from_dataframe("mau", mau_sach)
     assert len(n) == 3
-    assert n['VNM'].ten == 'Vietnam'
+    assert n["VNM"].ten == "Vietnam"
 
-def test_nhom_chua_quoc_gia(mau_sach):
-    n = NhomQuocGia.from_dataframe('mau', mau_sach)
+
+def test_chon_nhom_dung_chung_quoc_gia(mau_sach):
+    n = NhomQuocGia.from_dataframe("mau", mau_sach)
     assert len(n) == 3
-    assert n.chon_nhom('chon',['VNM'])['VNM'] is n['VNM']
+    assert n.chon_nhom("chon", ["VNM"])["VNM"] is n["VNM"]
 
-def test_nhom_cfr(mau_sach):
-    n = NhomQuocGia.from_dataframe('mau',mau_sach)
-    assert n.cfr_gop('2021-01-01','2021-01-31') == pytest.approx(7/3)
 
-def test_nhom_nguong(mau_sach):
-    n = NhomQuocGia.from_dataframe('mau', mau_sach)
-    kq = n.phan_nhom_tiem_chung('2021-01-01',70,40,14)
-    assert len(kq['high']) == len(kq['low']) == len(kq['middle']) == 1
-    assert kq['high']['VNM'].ten == 'Vietnam'
+def test_cfr_gop_nhom(mau_sach):
+    n = NhomQuocGia.from_dataframe("mau", mau_sach)
+    assert n.cfr_gop("2021-01-01", "2021-01-31") == pytest.approx(7 / 3)
 
-#Test PhanTichCOVID
+
+def test_phan_nhom_tiem_chung_nguong(mau_sach):
+    n = NhomQuocGia.from_dataframe("mau", mau_sach)
+    kq = n.phan_nhom_tiem_chung("2021-01-01", 70, 40, 14)
+    assert len(kq["high"]) == len(kq["low"]) == len(kq["middle"]) == 1
+    assert kq["high"]["VNM"].ten == "Vietnam"
+
+
+# Test PhanTichCOVID
 def test_from_dataframe_dung_chung_quoc_gia(mau_sach):
     """Kiểm tra hai nhóm dùng chung đối tượng quốc gia và giữ nguyên cấu hình."""
     cfg = CauHinh()
@@ -229,6 +227,7 @@ def test_from_dataframe_bang_thang(mau_sach):
     assert len(pt._thang) == 9
     assert not pt._thang.duplicated(["iso_code", "period"]).any()
     assert pt._thang["observed_days"].sum() == len(mau_sach)
+
 
 def test_tong_hop_nhieu_cot(mau_sach):
     """Kiểm tra tổng hợp theo nhiều cột cho đúng số nhóm và số liệu."""
@@ -264,6 +263,7 @@ def test_tong_hop_khoa_khong_hop_le(mau_sach, theo):
     with pytest.raises(DuLieuCOVIDError):
         pt.tong_hop(mau_sach, theo)
 
+
 def test_tong_hop_theo_quoc_gia(mau_sach):
     """Kiểm tra tổng hợp theo quốc gia đúng số liệu và giữ nguyên bảng gốc."""
     goc = mau_sach.copy(deep=True)
@@ -292,3 +292,94 @@ def test_tong_hop_cot_toan_thieu(mau_sach):
     """Kiểm tra cột new_cases toàn giá trị thiếu phát sinh GiaTriThieuError."""
     with pytest.raises(GiaTriThieuError, match="new_cases"):
         tong_hop(mau_sach.assign(new_cases=np.nan), ["iso_code"])
+
+
+# Kiểm tra trực tiếp hàm công khai trả lời ba câu hỏi.
+def test_tra_loi_cau_hoi_du_ba_cau(mau_sach):
+    kq = tra_loi_cau_hoi(mau_sach)
+    assert kq["q1_cfr_cao_nhat"] == pytest.approx(7 / 3)
+    assert kq["q2_ratio_low_high"] == pytest.approx(4)
+    assert kq["q3_viet_nam_rank"] == 3
+
+
+def test_tra_loi_cau_hoi_chi_co_mot_nhom(mau_sach):
+    kq = tra_loi_cau_hoi(mau_sach[mau_sach.iso_code.eq("VNM")])
+    assert kq["q2_common_months"] == 0
+    assert kq["q2_ratio_low_high"] is None
+    assert kq["q3_chenh_lech_vn_vs_con_lai_pp"] is None
+
+
+def test_tra_loi_q1_trung_binh_ba_nuoc(mau_sach):
+    dieu_kien = (mau_sach["iso_code"] == "THA") & (mau_sach["date"].dt.year == 2020)
+    mau_sach.loc[dieu_kien, "new_cases"] = 50
+
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    dong = pt.tra_loi_q1().iloc[0]
+
+    assert dong["countries_valid"] == 3
+    assert dong["mean_cfr"] == pytest.approx(11 / 3)
+    assert dong["median_cfr"] == pytest.approx(2)
+    assert dong["pooled_cfr"] == pytest.approx(2.8)
+    assert dong["max_cfr"] == pytest.approx(8)
+
+
+def test_tra_loi_q1_mau_so_khong(mau_sach):
+    mau_sach.loc[mau_sach["iso_code"] == "VNM", "new_cases"] = 0
+
+    pt = PhanTichCOVID.from_dataframe(mau_sach, CauHinh())
+    dong = pt.tra_loi_q1().iloc[0]
+
+    assert dong["countries_valid"] == 2
+    assert dong["countries_invalid"] == 1
+    assert dong["mean_cfr"] == pytest.approx(3)
+    assert dong["pooled_cfr"] == pytest.approx(3)
+
+
+def test_tra_loi_q2_nguong_va_moc(mau_sach):
+    ct, thang, kq = PhanTichCOVID.from_dataframe(mau_sach, CauHinh()).tra_loi_q2()
+    jan = ct[ct.period.eq("2021-01-01")].set_index("iso_code")
+
+    assert jan.loc["VNM", "rate"] == 70
+    assert jan.loc["THA", "group"] == "low"
+    assert jan.loc["SGP", "group"] == "middle"
+    assert kq["common_months"] == 1
+    assert kq["ratio_low_high"] == pytest.approx(4)
+
+
+def test_tra_loi_q2_thieu_nhom(mau_sach):
+    _, _, kq = PhanTichCOVID.from_dataframe(
+        mau_sach[mau_sach.iso_code.eq("VNM")], CauHinh()
+    ).tra_loi_q2()
+
+    assert kq["common_months"] == 0
+    assert pd.isna(kq["ratio_low_high"])
+
+
+def test_tra_loi_q3_viet_nam(mau_sach):
+    bang = PhanTichCOVID.from_dataframe(mau_sach, CauHinh()).tra_loi_q3().set_index("iso_code")
+    assert bang.loc["VNM", "rank"] == 3
+    assert bang.loc["THA", "difference_vs_vn_pp"] == pytest.approx(3)
+
+
+def test_tra_loi_q3_dong_hang_va_thieu_vnm(mau_sach):
+    hai_nuoc = mau_sach[~mau_sach.iso_code.eq("VNM")].copy()
+    hai_nuoc["new_deaths"] = 1
+    bang = PhanTichCOVID.from_dataframe(hai_nuoc, CauHinh()).tra_loi_q3()
+    assert bang["rank"].eq(1).all()
+    assert bang.difference_vs_vn_pp.isna().all()
+
+
+def test_tra_loi_cau_hoi_khong_co_dong_nam_a(mau_sach):
+    bang = mau_sach.assign(iso_code="X" + mau_sach.iso_code)
+    kq = tra_loi_cau_hoi(bang)
+    assert kq["q3_viet_nam_rank"] is None
+    assert kq["q3_so_nuoc_co_cfr"] == 0
+    assert kq["q3_cfr_tb_cac_nuoc_con_lai"] is None
+
+
+def test_tra_loi_cau_hoi_thieu_ky(mau_sach):
+    kq = tra_loi_cau_hoi(mau_sach[mau_sach.date.dt.year == 2020])
+    assert kq["q2_common_months"] == 0
+    assert kq["q2_ratio_low_high"] is None
+    assert kq["q3_so_nuoc_con_lai"] == 2
+    assert kq["q3_cfr_tb_cac_nuoc_con_lai"] == pytest.approx(3)

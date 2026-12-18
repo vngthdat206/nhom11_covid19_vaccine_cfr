@@ -1,184 +1,179 @@
 # Phân tích mối liên hệ giữa tiêm chủng vaccine và tỷ lệ tử vong do COVID-19 toàn cầu giai đoạn 2020–2022
 
-Đồ án cuối kỳ học phần **MTH10605 — Python cho Khoa học Dữ liệu**, Nhóm 11 — 24KDL. Dự án sử dụng dữ liệu ca mắc, tử vong và tiêm chủng để khảo sát diễn biến tỷ lệ tử vong trên ca nhiễm (CFR), so sánh giữa các nhóm quốc gia và đặt Việt Nam trong bối cảnh Đông Nam Á.
+Đồ án cuối kỳ học phần  **MTH10605 — Python cho Khoa học Dữ liệu** , Nhóm 11 — 24KDL. Dự án sử dụng dữ liệu ca mắc, tử vong và tiêm chủng để khảo sát diễn biến tỷ lệ tử vong trên ca nhiễm (CFR), so sánh giữa các nhóm quốc gia và đặt Việt Nam trong bối cảnh Đông Nam Á.
 
-Quy trình gồm khảo sát dữ liệu, làm sạch và hợp nhất nguồn, xây dựng mô hình hướng đối tượng, phân tích và trực quan hóa. Các notebook trình bày quá trình thực hiện; mã nguồn dùng chung được tổ chức trong `src/covid19/`.
+**Học phần:** MTH10605 — Python cho Khoa học Dữ liệu.
 
-## Thành viên
+**Lớp:** 24KDL1 **- Nhóm:** 11
 
-| MSSV | Họ và tên | Vai trò |
-| --- | --- | --- |
+**Thành viên nhóm:**
+
+| MSSV     | Họ và tên         | Vai trò       |
+| -------- | -------------------- | -------------- |
 | 24280058 | Vương Thành Đạt | Trưởng nhóm |
-| 24280048 | Trần Nguyên Hưng | Thành viên |
-| 24280106 | Phạm Phương Thảo | Thành viên |
+| 24280048 | Trần Nguyên Hưng  | Thành viên   |
+| 24280106 | Phạm Phương Thảo | Thành viên   |
 
-Chi tiết phân công được cập nhật tại [PHAN_CONG.md](PHAN_CONG.md).
+## 1. Câu hỏi phân tích
 
-## Câu hỏi phân tích
+**CFR trung bình của các quốc gia biến động thế nào theo tháng trong năm 2020, nhóm tiêm đủ liều thấp (<40%) có CFR trung bình gấp bao nhiêu lần nhóm cao (≥70%) trong các tháng so sánh được của 2021–2022 và Việt Nam xếp thứ mấy ở Đông Nam Á theo CFR giảm dần của cả kỳ 2020–2022?**
 
-**Câu hỏi trọng tâm:** Trong giai đoạn 2020–2022, CFR toàn cầu biến động như thế nào trước khi vaccine được triển khai rộng rãi, chênh lệch ra sao giữa các nhóm quốc gia có độ phủ vaccine khác nhau, và Việt Nam đứng ở đâu trong khu vực Đông Nam Á?
+Nhóm tính CFR trong mỗi kỳ bằng tổng số tử vong ghi nhận trong kỳ chia cho tổng số ca mắc ghi nhận trong cùng kỳ, nhân 100. Nếu tổng ca mắc không dương hoặc tổng tử vong âm, CFR không xác định.
 
-- **Q1:** CFR trung bình của các quốc gia biến động như thế nào theo từng tháng trong năm 2020?
-- **Q2:** Trong giai đoạn 2021–2022, CFR trung bình của nhóm tiêm đủ liều cao (≥ 70%) và thấp (< 40%) chênh lệch bao nhiêu lần? Việc phân nhóm sử dụng báo cáo vaccine gần nhất trước hoặc tại đầu mỗi tháng.
-- **Q3:** CFR toàn giai đoạn 2020–2022 của Việt Nam xếp thứ mấy trong 11 quốc gia Đông Nam Á và chênh lệch như thế nào so với các nước còn lại? Thứ hạng được tính từ CFR cao xuống thấp.
+- **Q1** · Mỗi quốc gia có CFR hợp lệ đóng góp một giá trị cho trung bình tháng. Nhóm báo cáo thêm trung vị và CFR gộp để thấy ảnh hưởng của quy mô ca mắc.
+- **Q2** · Dùng tỷ lệ tiêm đủ liều gần nhất có giá trị tính đến đầu tháng, tối đa 14 ngày lịch. Nhóm cao từ 70%, nhóm thấp dưới 40%. Mỗi quan sát quốc gia–tháng có cùng trọng số. Chỉ lấy các tháng có cả hai nhóm hợp lệ, sau đó chia trung bình nhóm thấp cho trung bình nhóm cao.
+- **Q3** · Cộng ca mắc và tử vong trong cả kỳ cho từng nước Đông Nam Á. Xếp hạng theo CFR giảm dần, hạng 1 là cao nhất. Các nước bằng nhau cùng lấy hạng nhỏ nhất.
 
-Đơn vị phân tích là **thực thể báo cáo cấp quốc gia × ngày**, sau đó tổng hợp theo quốc gia và kỳ phân tích. CFR trong kỳ được xác định bằng tổng biến động tử vong chia cho tổng biến động ca mắc, nhân 100; không lấy trung bình các tỷ lệ theo ngày. Phân tích tập trung vào mối liên hệ mô tả, không suy ra quan hệ nhân quả.
+## 2. Nguồn dữ liệu
 
-## Nguồn dữ liệu
+| Tệp                               | Nguồn công bố                                                                                                                                                                           | Nội dung                                                        |
+| ---------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ | ---------------------------------------------------------------- |
+| `RAW_global_confirmed_cases.csv` | [Johns Hopkins University — Confirmed Cases](https://github.com/CSSEGISandData/COVID-19/blob/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_confirmed_global.csv) | Số ca mắc tích lũy theo ngày và đơn vị địa lý        |
+| `RAW_global_deaths.csv`          | [Johns Hopkins University — Deaths](https://github.com/CSSEGISandData/COVID-19/blob/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_deaths_global.csv)             | Số ca tử vong tích lũy theo ngày và đơn vị địa lý    |
+| `vaccinations.csv`               | [Our World in Data — Vaccinations](https://github.com/owid/covid-19-data/blob/master/public/data/vaccinations/vaccinations.csv)                                                            | Số liều, số người tiêm và tỷ lệ tiêm chủng theo ngày |
 
-| Tệp | Nguồn công bố | Nội dung |
-| --- | --- | --- |
-| `RAW_global_confirmed_cases.csv` | [Johns Hopkins University — Confirmed Cases](https://github.com/CSSEGISandData/COVID-19/blob/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_confirmed_global.csv) | Số ca mắc tích lũy theo ngày và đơn vị địa lý |
-| `RAW_global_deaths.csv` | [Johns Hopkins University — Deaths](https://github.com/CSSEGISandData/COVID-19/blob/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_deaths_global.csv) | Số ca tử vong tích lũy theo ngày và đơn vị địa lý |
-| `vaccinations.csv` | [Our World in Data — Vaccinations](https://github.com/owid/covid-19-data/blob/master/public/data/vaccinations/vaccinations.csv) | Số liều, số người tiêm và tỷ lệ tiêm chủng theo ngày |
+**Bản dữ liệu dùng trong đồ án:** [Google Drive của nhóm](https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing). Đây là nơi chia sẻ bản sao do nhóm lưu lại.
 
-**Bản dữ liệu dùng trong đồ án:** [Google Drive của nhóm](https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing). Đây là nơi chia sẻ bản sao; nguồn công bố là JHU và OWID.
+Theo hồ sơ nguồn của nhóm, JHU CSSE công bố dữ liệu theo [CC BY 4.0](https://github.com/CSSEGISandData/COVID-19#license). Với dữ liệu tiêm chủng, nhóm ghi công [Our World in Data và các nguồn báo cáo gốc](https://github.com/owid/covid-19-data/tree/master/public/data/vaccinations) theo thông tin CC BY và điều kiện áp dụng của từng bên cung cấp.
 
-Ba tệp CSV được lưu trong `data/raw/`. Notebook 01 hỗ trợ tải tệp còn thiếu và kiểm tra SHA-256 theo [cau_hinh.yaml](cau_hinh.yaml). Việc tải cần Internet và quyền xem thư mục Drive; khi có đủ dữ liệu, các bước đọc và xử lý thực hiện trên tệp cục bộ. Dữ liệu RAW được giữ nguyên trong quá trình xử lý.
+| Bảng        | Dòng × cột gốc |   Kích thước | Thời gian quan sát gốc |
+| ------------ | -----------------: | --------------: | ------------------------- |
+| Ca mắc      |       289 × 1.147 |  1.819.904 byte | 22/01/2020 – 09/03/2023  |
+| Tử vong     |       289 × 1.147 |  1.255.258 byte | 22/01/2020 – 09/03/2023  |
+| Tiêm chủng |      196.246 × 16 | 14.383.688 byte | 02/12/2020 – 14/08/2024  |
 
-Mô tả thuộc tính, kiểu dữ liệu và đơn vị đo nằm trong [từ điển dữ liệu](tai_lieu/tu_dien_du_lieu.md).
+Q2 cần số liệu mắc và tử vong của JHU để tính CFR, cùng số liệu tiêm của OWID để xác định nhóm. Sau chuẩn hóa, khóa `(iso_code, date)` biểu diễn cùng thực thể báo cáo trong cùng ngày. Hai bảng JHU phải khớp một–một. Phép ghép trái OWID giữ các ngày trước khi có báo cáo vaccine cho Q1 và Q3.
 
-## Cách chạy
+## 3. Cách chạy
 
-### 1. Chuẩn bị môi trường
+Dùng **Python 3.12**. Mở terminal ở thư mục chứa `chay.py`. Bản ZIP đã kèm ba CSV. Nếu lấy mã từ GitHub, tải bản sao từ [thư mục Drive của nhóm](https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing) và đặt đúng ba tên tệp trong bảng nguồn vào `data/raw/`. Tạo thư mục này nếu chưa có. Thư mục `data/external/` không cần bảng tra bổ sung. Mã SHA-256 từng CSV có trong `cau_hinh.yaml` và được kiểm tra ở đầu notebook.
 
-Sử dụng **Python 3.12**. Với VS Code, cài các extension **Python** và **Jupyter** của Microsoft, sau đó mở thư mục gốc của repository.
-
-Trong terminal **Windows PowerShell**, tại thư mục chứa `requirements.txt`, chạy lần lượt:
+### Windows PowerShell
 
 ```powershell
-py -3.12 --version
 py -3.12 -m venv .venv
 .\.venv\Scripts\python.exe -m pip install -r requirements.txt
 .\.venv\Scripts\python.exe -m pip check
+.\.venv\Scripts\python.exe -m pytest -q
+.\.venv\Scripts\python.exe chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 ```
 
-Nếu lệnh đầu báo `No suitable Python runtime found`, cần cài Python 3.12 và mở lại terminal trước khi tiếp tục. Kết quả kiểm tra phụ thuộc mong đợi là `No broken requirements found.`.
+### Linux hoặc macOS
 
-Chỉ tạo `.venv` ở lần thiết lập đầu tiên. Nếu đã có môi trường phù hợp, sử dụng lại và cài cập nhật khi `requirements.txt` thay đổi. Các lệnh trên gọi trực tiếp Python trong môi trường nên không cần kích hoạt `Activate.ps1`. Thư mục `.venv/` đã được loại khỏi Git bằng `.gitignore`.
-
-### 2. Chọn kernel trong VS Code
-
-1. Mở **Command Palette** bằng `Ctrl + Shift + P`, chọn **Python: Select Interpreter** và chọn `.venv\Scripts\python.exe` của repository.
-2. Mở notebook, bấm **Select Kernel → Python Environments**; nếu cần, chọn **Select Another Kernel** trước.
-3. Chọn môi trường `.venv (3.12.x)` có đường dẫn `.venv\Scripts\python.exe`.
-4. Chọn **Restart Kernel → Run All** để chạy các cell theo thứ tự.
-
-Có thể kiểm tra môi trường đang được notebook sử dụng bằng:
-
-```python
-import sys
-print(sys.executable)
+```bash
+python3.12 -m venv .venv
+source .venv/bin/activate
+python -m pip install -r requirements.txt
+python -m pip check
+pytest -q
+python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 ```
 
-Đường dẫn phải trỏ đến `.venv\Scripts\python.exe` trong repository. VS Code có thể chọn trực tiếp môi trường này, không bắt buộc đăng ký thêm kernel có tên riêng.
+Sau khi cài thư viện và có ba CSV, lệnh trên chạy ngoại tuyến. Khi thành công, màn hình lần lượt hiện `[xong] nap`, `[xong] lam-sach`, `[xong] phan-tich` và `[xong] bieu-do`. Kiểm tra `ket_qua/tom_tat.json` và `ket_qua/nhat_ky.log`. Khi thay cấu hình, chạy lại `tat-ca` để đồng bộ bảng và hình.
 
-Nếu sử dụng JupyterLab, khởi động từ thư mục gốc bằng:
+### Các giai đoạn và notebook
 
-```powershell
-.\.venv\Scripts\python.exe -m jupyterlab
-```
+| Giá trị của `--giai-doan` | Đầu vào và kết quả                                                                 |
+| ------------------------------ | ---------------------------------------------------------------------------------------- |
+| `nap`                        | Đọc và kiểm tra ba tệp nguồn.                                                      |
+| `lam-sach`                   | Nạp lại nguồn, làm sạch và tạo hai thư mục `interim`, `processed`.          |
+| `phan-tich`                  | Đọc bảng đã ghép và `kiem_toan.json` của bước làm sạch, xuất 8 bảng CSV. |
+| `bieu-do`                    | Dùng cùng bảng sạch và kiểm toán để xuất 5 hình.                              |
+| `tat-ca`                     | Tạo lại toàn bộ từ ba CSV, không cần mở notebook.                                |
 
-### 3. Chuẩn bị dữ liệu và chạy notebook
+Để xem minh họa, mở `notebooks/1.0-khao-sat-ban-dau.ipynb` trong VS Code với tiện ích Python và Jupyter, chọn kernel từ `.venv` rồi chọn **Run All**. Notebook đi từ ba CSV đến các câu trả lời trong bộ nhớ. Có thể xem kết quả đã lưu sẵn trong từng ô.
 
-Chạy các notebook theo thứ tự:
-
-| Notebook | Nội dung |
-| --- | --- |
-| [01_Introduction.ipynb](notebooks/01_Introduction.ipynb) | Giới thiệu đề tài, tải và kiểm tra ba tệp CSV nguồn |
-| [02_EDA.ipynb](notebooks/02_EDA.ipynb) | Khảo sát dữ liệu thiếu, trùng lặp, kiểu dữ liệu và khác biệt giữa các nguồn |
-| [03_Preprocessing_Merge.ipynb](notebooks/03_Preprocessing_Merge.ipynb) | Làm sạch, chuẩn hóa địa lý, hợp nhất và đối chiếu dữ liệu |
-| [04_OOP.ipynb](notebooks/04_OOP.ipynb) | Minh họa các lớp `QuocGia`, `NhomQuocGia`, `PhanTichCOVID` và tổng hợp CFR |
-
-NB02 và NB03 cần đủ ba tệp CSV trong `data/raw/`. Các cell đầu notebook thiết lập thư mục làm việc và đường dẫn `src/`; cần chạy trước các cell xử lý.
-
-Phần đối chiếu cuối NB03 cần `data/interim/kiem_toan.json`; NB04 đọc bảng sạch `data/processed/covid19_2020_2022.csv`. Sau khi có đủ dữ liệu nguồn, chạy lệnh sau tại thư mục gốc để làm sạch, hợp nhất và tạo các tệp này:
-
-```powershell
-.\.venv\Scripts\python.exe chay.py --giai-doan lam-sach
-```
-
-Nếu notebook còn ghi `--giai-doan tat-ca`, sử dụng `--giai-doan lam-sach` như trên; đây là giai đoạn hiện được hỗ trợ trong `chay.py`.
-
-### 4. Kiểm tra giao diện package
-
-Tại thư mục gốc, chạy:
-
-```powershell
-$env:PYTHONPATH = "$PWD\src"
-.\.venv\Scripts\python.exe -c "from covid19 import nap_du_lieu, lam_sach, thong_ke_lam_sach, tong_hop; print('OK')"
-```
-
-Kết quả `OK` xác nhận bốn hàm công khai import được. `PYTHONPATH` chỉ áp dụng cho phiên terminal hiện tại; NB02–NB04 đã thiết lập đường dẫn tương ứng trong các cell đầu.
-
-## Cấu trúc thư mục
+## 4. Cấu trúc repo
 
 ```text
-MTH10605_Nhom11_COVID19_Vaccine_and_CFR/
+MTH10605_24KDL_Nhom11/
 ├── README.md
 ├── PHAN_CONG.md
+├── DUONG_DAN_KHO.txt
+├── .gitignore
 ├── requirements.txt
-├── cau_hinh.yaml              # Đường dẫn, lược đồ và quy tắc xử lý
-├── chay.py                    # Nạp, làm sạch và tái tạo bảng hợp nhất
+├── cau_hinh.yaml
+├── chay.py
+├── pytest.ini
 ├── data/
-│   ├── raw/                  # Dữ liệu nguồn
-│   ├── external/             # Dữ liệu bổ trợ
-│   ├── interim/              # Dữ liệu trung gian và kiểm toán
-│   └── processed/            # Bảng hợp nhất phục vụ phân tích
+│   ├── raw/
+│   ├── external/
+│   ├── interim/
+│   └── processed/
 ├── src/covid19/
-│   ├── __init__.py           # Giao diện package
-│   ├── cau_hinh.py           # Đọc và kiểm tra cấu hình
-│   ├── lop_co_so.py          # Lớp nạp trừu tượng và ngoại lệ
-│   ├── nap.py                # Nạp dữ liệu JHU, OWID
-│   ├── lam_sach.py           # Làm sạch và hợp nhất
-│   └── phan_tich.py          # Các lớp phân tích và hàm tổng hợp
-├── notebooks/                # Notebook 01–04
-├── tests/                    # Kiểm thử phân tích và dữ liệu mẫu
-├── ket_qua/                  # Bảng và hình kết quả
-└── tai_lieu/                 # Đề bài, đăng ký và từ điển dữ liệu
+│   ├── __init__.py
+│   ├── cau_hinh.py
+│   ├── lop_co_so.py
+│   ├── nap.py
+│   ├── lam_sach.py
+│   ├── phan_tich.py
+│   └── bieu_do.py
+├── tests/
+│   ├── du_lieu_mau/
+│   ├── test_nap.py
+│   ├── test_lam_sach.py
+│   ├── test_phan_tich.py
+│   └── test_bieu_do.py
+├── notebooks/
+│   └── 1.0-khao-sat-ban-dau.ipynb
+├── ket_qua/
+│   ├── bang/
+│   ├── hinh/
+│   ├── tom_tat.json
+│   └── nhat_ky.log
+└── tai_lieu/
+    ├── tu_dien_du_lieu.md
+    ├── BAO_CAO.pdf             (bổ sung khi nộp)
+    └── SLIDE.pdf               (bổ sung khi nộp)
 ```
 
-CSV nguồn, dữ liệu sinh ra và kết quả xử lý không được đưa lên Git. Mỗi thành viên tải dữ liệu và tạo môi trường riêng trên máy của mình.
+Dữ liệu gốc chỉ đọc. Dữ liệu trung gian, bảng sạch và kết quả được sinh bằng mã. Khi nộp, đặt bản báo cáo và trình chiếu tại `tai_lieu/BAO_CAO.pdf` và `tai_lieu/SLIDE.pdf`. `pytest.ini` đưa `src` vào đường dẫn tìm gói khi chạy kiểm thử tại thư mục gốc.
 
-## Các lớp và giao diện hiện có
+## 5. Danh sách lớp
 
-| Lớp | Tệp | Trách nhiệm |
-| --- | --- | --- |
-| `NapDuLieu` | `lop_co_so.py` | Định nghĩa giao diện trừu tượng cho các bộ nạp |
-| `NapDuLieuJHU` | `nap.py` | Đọc dữ liệu JHU dạng rộng và kiểm tra cột ngày |
-| `NapDuLieuOWID` | `nap.py` | Đọc dữ liệu vaccine OWID và kiểm tra lược đồ |
-| `ChonNguon` | `nap.py` | Chọn bộ nạp theo tên cột của CSV |
-| `CauHinh` | `cau_hinh.py` | Đọc và kiểm tra cấu hình YAML |
-| `LamSachDuLieu` | `lam_sach.py` | Làm sạch từng nguồn và thống kê thao tác xử lý |
-| `HopNhatDuLieu` | `lam_sach.py` | Ghép bảng theo mã thực thể và ngày, tạo biến chênh lệch ngày |
-| `QuocGia` | `phan_tich.py` | Quản lý dữ liệu một quốc gia, tính CFR và tra cứu tỷ lệ tiêm chủng |
-| `NhomQuocGia` | `phan_tich.py` | Quản lý nhóm quốc gia, xếp hạng CFR và phân nhóm tiêm chủng |
-| `PhanTichCOVID` | `phan_tich.py` | Điều phối nhóm toàn cầu, Đông Nam Á và cấu hình; tổng hợp dữ liệu theo các cột nhóm |
+| Tên lớp               | Tệp             | Trách nhiệm                                                                           |
+| ----------------------- | ---------------- | --------------------------------------------------------------------------------------- |
+| `CauHinh`             | `cau_hinh.py`  | Đọc và kiểm tra các nhóm tham số YAML.                                           |
+| `NapDuLieu`           | `lop_co_so.py` | Định nghĩa giao diện nạp trừu tượng và cách đọc CSV chung.                  |
+| `NapDuLieuJHU`        | `nap.py`       | Đọc lược đồ rộng và kiểm tra cột ngày JHU.                                   |
+| `NapDuLieuOWID`       | `nap.py`       | Đọc dữ liệu tiêm chủng và kiểm tra cột ngày OWID.                             |
+| `ChonNguon`           | `nap.py`       | Chọn lớp nạp theo tiêu đề của tệp.                                              |
+| `LamSachDuLieu`       | `lam_sach.py`  | Chuẩn hóa từng bảng và ghi nhận số thao tác.                                    |
+| `HopNhatDuLieu`       | `lam_sach.py`  | Đối chiếu khóa, tính biến động theo ngày và ghép hai nguồn.                 |
+| `QuocGia`             | `phan_tich.py` | Tính CFR từng kỳ và tra tỷ lệ tiêm tại ngày mốc cho một nước.              |
+| `NhomQuocGia`         | `phan_tich.py` | Quản lý tập đối tượng quốc gia, phân nhóm và xếp hạng.                     |
+| `PhanTichCOVID`       | `phan_tich.py` | Tổng hợp số liệu của hai nhóm toàn cầu và Đông Nam Á để trả lời Q1–Q3. |
+| `BieuDoCOVID`         | `bieu_do.py`   | Dùng đối tượng phân tích để xuất các biểu đồ PNG.                         |
+| `DuLieuCOVIDError`    | `lop_co_so.py` | Ngoại lệ gốc của dự án.                                                           |
+| `DuLieuRongError`     | `lop_co_so.py` | Báo bảng rỗng.                                                                       |
+| `ThieuCotError`       | `lop_co_so.py` | Báo cột bắt buộc bị thiếu.                                                        |
+| `GiaTriThieuError`    | `lop_co_so.py` | Báo giá trị thiết yếu bị khuyết.                                                 |
+| `KhoaKhongHopLeError` | `lop_co_so.py` | Báo khóa trùng, lệch hoặc không ánh xạ được.                                 |
+| `CauHinhError`        | `lop_co_so.py` | Báo cấu hình sai.                                                                    |
 
-Hai lớp nạp JHU và OWID kế thừa `NapDuLieu`. Các lỗi dữ liệu được biểu diễn bằng `DuLieuCOVIDError` và các lớp ngoại lệ chuyên biệt trong `lop_co_so.py`.
+Gói `covid19` xuất đúng sáu hàm qua `__init__.py`. Các hàm `nap_du_lieu`, `lam_sach`, `thong_ke_lam_sach` làm việc với một nguồn. Các hàm `tong_hop`, `tra_loi_cau_hoi`, `ve_bieu_do` nhận bảng đã ghép. Chỉ `ve_bieu_do` ghi hình vào thư mục do người gọi truyền vào.
 
-Package hiện cung cấp bốn hàm: `nap_du_lieu`, `lam_sach`, `thong_ke_lam_sach` và `tong_hop`. Hàm nạp đọc dữ liệu từ tệp; các hàm còn lại xử lý bảng trong bộ nhớ. Các hàm không tự ghi tệp; hàm làm sạch tạo bảng mới và giữ nguyên đầu vào.
+## 6. Xử lý dữ liệu
 
-## Quyết định làm sạch dữ liệu
+| Khuyết tật gặp phải                                | Cách xử lý                                                                                                                 | Lý do                                                                                           |
+| ------------------------------------------------------ | ----------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------ |
+| 198 dòng thiếu tỉnh ở mỗi tệp JHU                | Điền 396 nhãn `Not specified`. Giữ tọa độ thiếu.                                                                    | Xóa dòng trống tên tỉnh sẽ loại cả báo cáo quốc gia.                                  |
+| 60,22% dòng OWID thiếu tỷ lệ tiêm đủ liều      | Giữ thiếu. Q2 chỉ dùng báo cáo gần nhất không sau đầu tháng, tối đa 14 ngày.                                   | Điền 0 có thể đưa nhầm nước vào nhóm thấp.                                           |
+| Trùng lặp                                            | Loại dòng trùng hệt, dừng nếu khóa sau chuẩn hóa vẫn trùng. Dữ liệu gốc có 0 dòng trùng.                     | Tránh cộng lặp và nhân dòng khi ghép.                                                     |
+| Ngày là chuỗi, số đếm đọc thành số thực     | Chuyển ngày và 5 cột đếm, giữ thiếu bằng `Int64`. Tổng 567.713 thao tác chuẩn hóa kiểu.                       | Tính khoảng cách theo ngày lịch và giữ ý nghĩa số đếm nguyên.                       |
+| Khác tên và phạm vi                                | Chuẩn hóa 9 tên trong mỗi bảng JHU, tổng 18 ô. Loại các sự kiện và tránh cộng chồng vùng.                     | Một mã phải đại diện cùng phạm vi. Để FRA và PSE ở nhóm chưa xác định trong Q2. |
+| Số tích lũy giảm                                   | Giữ chênh lệch âm và đặt cờ hiệu chỉnh.                                                                             | Cắt về 0 làm sai tổng cuối kỳ.                                                             |
+| 231 dòng OWID có tỷ lệ tiêm đủ liều trên 100% | Đánh dấu các dòng ngoài miền được giữ sau ghép. Q2 không dùng báo cáo ngoài miền để gán nhóm cao/thấp. | Cắt về 100% có thể làm sai phân nhóm.                                                     |
+| Khóa hai nguồn không khớp                          | Đối chiếu bằng ghép ngoài rồi ghép trái một–một trên JHU.                                                        | Giữ chuỗi năm 2020 và lưu được số khóa lệch của cả hai bên.                        |
 
-| Vấn đề | Cách xử lý | Mục đích |
-| --- | --- | --- |
-| Thiếu tên tỉnh/bang | Điền nhãn `Not specified` | Giữ bản ghi mà không suy đoán địa danh |
-| Thiếu tọa độ hoặc chỉ số vaccine | Giữ `NaN` | Phân biệt dữ liệu thiếu với giá trị 0 |
-| Bản ghi trùng | Bỏ dòng trùng hệt, kiểm tra khóa sau chuẩn hóa | Tránh cộng lặp và phát hiện khóa xung đột |
-| JHU có ngày nằm ở tên cột | Chuyển từ dạng rộng sang dạng dài, chuẩn hóa ngày | Tạo bảng quốc gia–ngày |
-| Kiểu số đếm OWID | Chuyển các cột đếm phù hợp sang `Int64` cho phép thiếu | Giữ đúng kiểu dữ liệu và giá trị thiếu |
-| Khác tên và phạm vi địa lý | Ánh xạ theo YAML, loại thực thể ngoài phạm vi | Ghép đúng quốc gia và tránh đếm chồng |
-| Số tích lũy giảm | Giữ chênh lệch âm, gắn cờ hiệu chỉnh | Bảo toàn thông tin báo cáo |
-| Tỷ lệ tiêm chủng ngoài [0, 100] | Giữ giá trị gốc, gắn cờ bất thường | Không tự cắt dữ liệu về ngưỡng |
-| Khóa giữa các nguồn không khớp | Kiểm tra JHU một-một, đối chiếu khóa và ghép trái với OWID | Giữ các ngày chưa có dữ liệu vaccine |
+Số ô thiếu thô của ba tệp là **1.109.799**. Thống kê `gia_tri_thieu` đếm số ô được điền. Số lần chuyển kiểu gồm 2.286 tiêu đề ngày JHU, 196.246 ngày OWID và 369.181 ô đếm có giá trị. Xem `data/interim/kiem_toan.json` để đối chiếu từng nguồn.
 
-Quy tắc nằm trong [cau_hinh.yaml](cau_hinh.yaml) và [lam_sach.py](src/covid19/lam_sach.py). Các thống kê làm sạch phản ánh số thao tác xử lý, không đồng nghĩa với tổng số ô thiếu hoặc bất thường trong dữ liệu gốc.
+## 7. Kết quả
 
-## Phạm vi triển khai
+Sau khi chuyển dạng và lọc giai đoạn, bảng có **210.700 dòng × 34 cột** cho 196 mã và 1.075 ngày. Có 123.866 khóa khớp, 86.834 khóa chỉ có JHU và 15.636 khóa chỉ có OWID. Ghép trái giữ đúng 210.700 dòng, trong đó 47.159 có tỷ lệ tiêm đủ liều.
 
-Repository hiện có notebook 01–04, các mô-đun cấu hình, nạp, làm sạch, hợp nhất và phân tích dữ liệu. Chương trình `chay.py` hỗ trợ tái tạo bảng sạch và báo cáo kiểm toán. Ba lớp `QuocGia`, `NhomQuocGia`, `PhanTichCOVID` cùng hàm công khai `tong_hop` đã được triển khai, có kiểm thử trong `tests/test_phan_tich.py` và minh họa trong NB04.
-
-Các phần tiếp theo gồm phân tích Q1–Q3, trực quan hóa và kiểm chứng kết quả trên dữ liệu đầy đủ.
-
-Kết quả phân tích sẽ được bổ sung cùng notebook và đầu ra tương ứng sau khi hoàn tất triển khai, kiểm chứng.
+| Câu hỏi | Kết quả làm tròn từ `ket_qua/tom_tat.json`                                                                                                          | Bảng đối chiếu trong `ket_qua/bang/` |
+| --------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| Q1        | CFR trung bình cao nhất tháng 04/2020 (5,375%), thấp nhất tháng 10/2020 (1,662%).                                                                    | `q1_theo_thang.csv`                      |
+| Q2        | Trong 17 tháng từ 08/2021 đến 12/2022, nhóm thấp (2,233%) gấp 4,24 lần nhóm cao (0,527%). Mẫu gồm 1.057 và 578 quốc gia–tháng tương ứng. | `q2_toan_ky.csv`                         |
+| Q3        | Việt Nam đứng thứ 8/11 từ cao xuống thấp, CFR 0,375% so với trung bình 1,182% ở 10 nước còn lại, thấp hơn 0,808 điểm phần trăm.        | `q3_xep_hang.csv`                        |
