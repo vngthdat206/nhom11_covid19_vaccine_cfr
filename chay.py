@@ -19,7 +19,7 @@ from covid19.lam_sach import (
     LamSachDuLieu,
 )
 from covid19.lop_co_so import DuLieuCOVIDError
-from covid19.nap import NapDuLieuJHU, NapDuLieuOWID
+from covid19.nap import NapDuLieuJHU, NapDuLieuOWID, chuan_bi_nguon
 from covid19.phan_tich import PhanTichCOVID
 
 
@@ -49,11 +49,12 @@ def ghi_json(path: Path, noi_dung: dict) -> None:
     )
 
 
-def nap(cau_hinh: CauHinh) -> dict[str, pd.DataFrame]:
+def nap(cau_hinh: CauHinh, tep: dict[str, Path]) -> dict[str, pd.DataFrame]:
     """Đọc ba nguồn bằng cùng giao diện nap, không ghi vào raw.
 
     Tham so:
-        cau_hinh: Đường dẫn và lược đồ ba tệp.
+        cau_hinh: Cấu hình lược đồ ba tệp.
+        tep: Ba đường dẫn đã kiểm tra mã băm.
 
     Tra ve:
         Ba bảng gốc theo tên nguồn.
@@ -61,14 +62,12 @@ def nap(cau_hinh: CauHinh) -> dict[str, pd.DataFrame]:
     Ngoai le:
         DuLieuCOVIDError: lỗi nạp một trong ba tệp.
     """
-    logging.info("Bắt đầu nap")
-    p = cau_hinh["duong_dan"]
     cot = cau_hinh["luoc_do"]
 
     nguon = {
-        "cases": NapDuLieuJHU(p["cases"], cot["jhu"]),
-        "deaths": NapDuLieuJHU(p["deaths"], cot["jhu"]),
-        "vaccinations": NapDuLieuOWID(p["vaccinations"], cot["owid"]),
+        "cases": NapDuLieuJHU(tep["cases"], cot["jhu"]),
+        "deaths": NapDuLieuJHU(tep["deaths"], cot["jhu"]),
+        "vaccinations": NapDuLieuOWID(tep["vaccinations"], cot["owid"]),
     }
 
     raw = {}
@@ -89,11 +88,13 @@ def nap(cau_hinh: CauHinh) -> dict[str, pd.DataFrame]:
 def xu_ly(
     raw: dict[str, pd.DataFrame],
     cau_hinh: CauHinh,
+    tep: dict[str, Path],
 ) -> tuple[pd.DataFrame, dict]:
     """Làm sạch, lưu interim, ghép và lưu processed, xuất kiểm toán.
 
     Tham so:
         raw: Ba bảng nguồn.
+        tep: Đường dẫn dùng để ghi nhận nguồn thực tế trong kiểm toán.
         cau_hinh: Cấu hình dữ liệu và đường dẫn.
 
     Tra ve:
@@ -115,7 +116,7 @@ def xu_ly(
         try:
             cleaned[ten] = cleaner.lam_sach(df)
         except DuLieuCOVIDError as loi:
-            raise DuLieuCOVIDError(f"{p[ten]}: {loi}") from loi
+            raise DuLieuCOVIDError(f"{tep[ten]}: {loi}") from loi
         stats[ten] = cleaner.thong_ke.copy()
 
         if ten != "vaccinations":
@@ -166,6 +167,7 @@ def xu_ly(
     bang.to_csv(path, index=False)
 
     audit = {
+        "tep_nguon": {ten: path.as_posix() for ten, path in tep.items()},
         "so_dong_tho": sum(len(df) for df in raw.values()),
         "so_dong_sach": len(bang),
         "thong_ke_lam_sach": {k: sum(s[k] for s in stats.values()) for k in KHOA_THONG_KE},
@@ -300,12 +302,14 @@ def main() -> int:
         logging.info("Lệnh %s | cấu hình %s", args.giai_doan, args.cau_hinh)
         np.random.seed(cfg["seed"])
         if args.giai_doan in ("nap", "lam-sach", "tat-ca"):
-            raw = nap(cfg)
+            logging.info("Bắt đầu nap")
+            tep = chuan_bi_nguon(cfg)
+            raw = nap(cfg, tep)
             if args.giai_doan != "lam-sach":
                 print("[xong] nap")
             if args.giai_doan == "nap":
                 return 0
-            bang, audit = xu_ly(raw, cfg)
+            bang, audit = xu_ly(raw, cfg, tep)
             print("[xong] lam-sach")
             if args.giai_doan == "lam-sach":
                 return 0
@@ -340,7 +344,7 @@ def main() -> int:
             "thanh_vien": cfg["thanh_vien"],
             "cau_hoi": cfg["cau_hoi"],
             "nguon_du_lieu": [
-                {"ten": k, "loai": "csv", "duong_dan": p[k]}
+                {"ten": k, "loai": "csv", "duong_dan": audit.get("tep_nguon", p)[k]}
                 for k in ["cases", "deaths", "vaccinations"]
             ],
             "so_dong_tho": audit["so_dong_tho"],

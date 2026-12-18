@@ -25,6 +25,7 @@ duong_dan:
   deaths: data/raw/RAW_global_deaths.csv
   vaccinations: data/raw/vaccinations.csv
   interim: data/interim
+  bo_dem_drive: data/interim/drive
   processed: data/processed/covid19_2020_2022.csv
   ket_qua: ket_qua
   bang: bang
@@ -36,7 +37,9 @@ duong_dan:
   tep_sach: "{nguon}_clean.csv"
   tep_dia_ly: "{nguon}_dia_ly.csv"
 tai_du_lieu:
-  drive_folder: 'https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing'
+  drive_folder: 'https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=drive_link'
+  cho_ket_noi_giay: 15
+  cho_doc_giay: 90
   sha256:
     cases: f576c1929d8c8b008b407ca0e03f0ceee529a28a1ef4ac45a7007f2c213cbb3d
     deaths: 3bce3cb10357068e2580d2929e6ce7dccc85c9907442fdbb1d8c0f706c02e48a
