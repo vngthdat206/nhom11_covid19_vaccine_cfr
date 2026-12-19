@@ -15,11 +15,11 @@ thong_tin_thanh_vien:
     vai_tro: Thành viên
 seed: 20262
 
-cau_hoi: Giai đoạn 2020–2022, tỷ lệ tử vong trên ca nhiễm COVID-19 toàn cầu biến động
-  ra sao khi chưa có vaccine (2020), sau đó, khi vaccine được triển khai thì tỷ lệ
-  này chênh lệch bao nhiêu lần giữa nhóm quốc gia tiêm đủ liều cao (≥ 70%) và thấp
-  (dưới 40%) giai đoạn 2021–2022, và Việt Nam xếp ở vị trí nào trong khu vực Đông
-  Nam Á?
+cau_hoi: >-
+  CFR trung bình của các quốc gia biến động thế nào theo tháng trong năm 2020,
+  nhóm tiêm đủ liều thấp (<40%) có CFR trung bình gấp bao nhiêu lần nhóm cao (≥70%)
+  trong các tháng so sánh được của 2021–2022 và Việt Nam xếp thứ mấy ở Đông Nam Á
+  theo CFR giảm dần của cả kỳ 2020–2022?
 duong_dan:
   cases: data/raw/RAW_global_confirmed_cases.csv
   deaths: data/raw/RAW_global_deaths.csv
@@ -27,12 +27,14 @@ duong_dan:
   interim: data/interim
   processed: data/processed/covid19_2020_2022.csv
   ket_qua: ket_qua
-tai_du_lieu:
-  drive_folder: 'https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing'
-  sha256:
-    cases: f576c1929d8c8b008b407ca0e03f0ceee529a28a1ef4ac45a7007f2c213cbb3d
-    deaths: 3bce3cb10357068e2580d2929e6ce7dccc85c9907442fdbb1d8c0f706c02e48a
-    vaccinations: 77b38bdbfe6c0745611991f00e54aa5fdf95cbab185a5528c84f18920385a8fb
+  bang: bang
+  hinh: hinh
+  tom_tat: tom_tat.json
+  nhat_ky: nhat_ky.log
+  kiem_toan: kiem_toan.json
+  khoa_lech: khoa_khong_khop.csv
+  tep_sach: "{nguon}_clean.csv"
+  tep_dia_ly: "{nguon}_dia_ly.csv"
 phan_tich:
   bat_dau: '2020-01-01'
   ket_thuc: '2022-12-31'
@@ -63,9 +65,25 @@ tiem_chung:
   loai_q2_khong_chac_pham_vi:
   - FRA
   - PSE
+  # Đối chiếu riêng quan sát bất thường đã phát hiện trong Q2.
+  thu_loai:
+    iso_code: SDN
+    thang: '2022-03-01'
 bieu_do:
-  dpi: 160
+  dpi: 180
+  ten_tep:
+    - "h1_cfr_{nam}.png"
+    - h2_nhom_vaccine.png
+    - h3_ty_so_cfr.png
+    - h4_dong_nam_a.png
+    - h5_dong_nam_a_theo_nam.png
 luoc_do:
+  khoa: [iso_code, date]
+  cot_ty_le: people_fully_vaccinated_per_hundred
+  cot_dem: [total_vaccinations, people_vaccinated, people_fully_vaccinated,
+            total_boosters, daily_vaccinations_raw]
+  phan_tich: [iso_code, country, date, new_cases, new_deaths,
+              confirmed_cases, deaths, vaccination_rate]
   jhu:
   - Country/Region
   - Province/State

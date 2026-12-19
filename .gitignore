@@ -1,12 +1,20 @@
-# Khong dua du lieu va ket qua len GitHub
-data/*
-!data/**/.gitkeep
-ket_qua/*
-!ket_qua/**/.gitkeep
+# Chỉ đưa ba CSV gốc vào Git. Các bảng sinh ra khi chạy được bỏ qua.
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/RAW_global_confirmed_cases.csv
+!/data/raw/RAW_global_deaths.csv
+!/data/raw/vaccinations.csv
+
+ket_qua/
 .venv/
 __pycache__/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+*.py[cod]
 *.log
-
-# Hien thi cac file README.md va NGUON.md trong thu muc data/raw
-!data/raw/NGUON.md
-!data/external/README.md
+*.tmp
+~$*
+.DS_Store
+.pytest_tmp/

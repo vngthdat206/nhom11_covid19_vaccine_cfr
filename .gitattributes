@@ -1,0 +1,2 @@
+# Giữ nguyên từng byte của dữ liệu gốc khi clone trên Windows.
+/data/raw/*.csv -text

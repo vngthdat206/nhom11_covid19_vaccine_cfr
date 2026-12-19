@@ -1,0 +1,4 @@
+location,iso_code,date,total_vaccinations,people_vaccinated,people_fully_vaccinated,total_boosters,daily_vaccinations_raw,daily_vaccinations,total_vaccinations_per_hundred,people_vaccinated_per_hundred,people_fully_vaccinated_per_hundred,total_boosters_per_hundred,daily_vaccinations_per_million,daily_people_vaccinated,daily_people_vaccinated_per_hundred
+Vietnam,VNM,2020-01-22,,,,,,,,,0,,,,
+Vietnam,VNM,2020-01-23,,,,,,,,,,,,,
+Thailand,THA,2020-01-23,,,,,,,,,105,,,,
