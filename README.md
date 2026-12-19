@@ -32,7 +32,7 @@ Nhóm tính CFR trong mỗi kỳ bằng tổng số tử vong ghi nhận trong k
 | `RAW_global_deaths.csv`          | [Johns Hopkins University — Deaths](https://github.com/CSSEGISandData/COVID-19/blob/master/csse_covid_19_data/csse_covid_19_time_series/time_series_covid19_deaths_global.csv)             | Số ca tử vong tích lũy theo ngày và đơn vị địa lý    |
 | `vaccinations.csv`               | [Our World in Data — Vaccinations](https://github.com/owid/covid-19-data/blob/master/public/data/vaccinations/vaccinations.csv)                                                            | Số liều, số người tiêm và tỷ lệ tiêm chủng theo ngày |
 
-**Bản dữ liệu dùng trong đồ án:** [Google Drive của nhóm](https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing). Đây là nơi chia sẻ bản sao do nhóm lưu lại.
+**Bản dữ liệu dùng trong đồ án** nằm trong [data/raw/](data/raw/) và được lưu cùng mã nguồn trên Git. Cả ba tệp đều chỉ dùng để đọc.
 
 Theo hồ sơ nguồn của nhóm, JHU CSSE công bố dữ liệu theo [CC BY 4.0](https://github.com/CSSEGISandData/COVID-19#license). Với dữ liệu tiêm chủng, nhóm ghi công [Our World in Data và các nguồn báo cáo gốc](https://github.com/owid/covid-19-data/tree/master/public/data/vaccinations) theo thông tin CC BY và điều kiện áp dụng của từng bên cung cấp.
 
@@ -46,7 +46,7 @@ Q2 cần số liệu mắc và tử vong của JHU để tính CFR, cùng số l
 
 ## 3. Cách chạy
 
-Dùng **Python 3.12**. Mở terminal ở thư mục chứa `chay.py`. Bản ZIP đã kèm ba CSV. Nếu lấy mã từ GitHub, tải bản sao từ [thư mục Drive của nhóm](https://drive.google.com/drive/folders/13RXztIZERFhjdSSkkLFPuS8Kz45k3AnK?usp=sharing) và đặt đúng ba tên tệp trong bảng nguồn vào `data/raw/`. Tạo thư mục này nếu chưa có. Thư mục `data/external/` không cần bảng tra bổ sung. Mã SHA-256 từng CSV có trong `cau_hinh.yaml` và được kiểm tra ở đầu notebook.
+Dùng **Python 3.12**. Sau khi clone kho Git, mở terminal ở thư mục chứa `chay.py`. Ba tệp CSV đã có trong `data/raw/`. Chương trình đọc đường dẫn từ `cau_hinh.yaml` và kiểm tra cột, ngày cùng các trường bắt buộc khi nạp. Nếu thiếu tệp, thông báo lỗi sẽ liệt kê đường dẫn cần kiểm tra.
 
 ### Windows PowerShell
 
@@ -69,7 +69,7 @@ pytest -q
 python chay.py --giai-doan tat-ca --cau-hinh cau_hinh.yaml
 ```
 
-Sau khi cài thư viện và có ba CSV, lệnh trên chạy ngoại tuyến. Khi thành công, màn hình lần lượt hiện `[xong] nap`, `[xong] lam-sach`, `[xong] phan-tich` và `[xong] bieu-do`. Kiểm tra `ket_qua/tom_tat.json` và `ket_qua/nhat_ky.log`. Khi thay cấu hình, chạy lại `tat-ca` để đồng bộ bảng và hình.
+Sau khi cài thư viện, có thể chạy ngoại tuyến bằng `python chay.py` trong môi trường ảo. Lệnh này mặc định chạy `tat-ca` với `cau_hinh.yaml`. Khi thành công, màn hình lần lượt hiện `[xong] nap`, `[xong] lam-sach`, `[xong] phan-tich` và `[xong] bieu-do`. Kiểm tra `ket_qua/tom_tat.json` và `ket_qua/nhat_ky.log`. Khi thay cấu hình, chạy lại `tat-ca` để đồng bộ bảng và hình.
 
 ### Các giai đoạn và notebook
 
@@ -81,15 +81,22 @@ Sau khi cài thư viện và có ba CSV, lệnh trên chạy ngoại tuyến. Kh
 | `bieu-do`                    | Dùng cùng bảng sạch và kiểm toán để xuất 5 hình.                              |
 | `tat-ca`                     | Tạo lại toàn bộ từ ba CSV, không cần mở notebook.                                |
 
-Để xem minh họa, mở `notebooks/1.0-khao-sat-ban-dau.ipynb` trong VS Code với tiện ích Python và Jupyter, chọn kernel từ `.venv` rồi chọn **Run All**. Notebook đi từ ba CSV đến các câu trả lời trong bộ nhớ. Có thể xem kết quả đã lưu sẵn trong từng ô.
+Mở notebook trong VS Code với tiện ích Python và Jupyter, chọn kernel từ `.venv` rồi chọn **Run All**. Mỗi notebook tự đọc ba CSV và xử lý trong bộ nhớ, có thể chạy riêng ngay sau khi clone và cài thư viện. Các ô đã lưu sẵn kết quả để tiện đối chiếu.
+
+| Thứ tự | Notebook                                                          | Nội dung                                                                                                                               |
+| -------- | ----------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------- |
+| 1        | [Intro_EDA_Processing.ipynb](notebooks/Intro_EDA_Processing.ipynb) | A. Nguồn dữ liệu · **B. EDA trước khi tiền xử lý** · C. Làm sạch, ghép và đối chiếu theo mã quốc gia và ngày |
+| 2        | [OOP.ipynb](notebooks/OOP.ipynb)                                   | D. Sơ đồ lớp, cách nạp hai loại bảng, quan hệ giữa nhóm và quốc gia, ví dụ Việt Nam                                     |
+| 3        | [Q1_Q2_Q3.ipynb](notebooks/Q1_Q2_Q3.ipynb)                         | E. Phương pháp, biểu đồ và nhận xét cho từng câu hỏi Q1–Q3                                                                 |
 
 ## 4. Cấu trúc repo
 
 ```text
-MTH10605_24KDL_Nhom11/
+MTH10605_Nhom11_COVID19_Vaccine_and_CFR/
 ├── README.md
 ├── PHAN_CONG.md
 ├── DUONG_DAN_KHO.txt
+├── .gitattributes
 ├── .gitignore
 ├── requirements.txt
 ├── cau_hinh.yaml
@@ -97,7 +104,10 @@ MTH10605_24KDL_Nhom11/
 ├── pytest.ini
 ├── data/
 │   ├── raw/
-│   ├── external/
+│   │   ├── RAW_global_confirmed_cases.csv
+│   │   ├── RAW_global_deaths.csv
+│   │   └── vaccinations.csv
+│   ├── external/              (tùy chọn, không cần dữ liệu bổ sung)
 │   ├── interim/
 │   └── processed/
 ├── src/covid19/
@@ -115,7 +125,9 @@ MTH10605_24KDL_Nhom11/
 │   ├── test_phan_tich.py
 │   └── test_bieu_do.py
 ├── notebooks/
-│   └── 1.0-khao-sat-ban-dau.ipynb
+│   ├── Intro_EDA_Processing.ipynb
+│   ├── OOP.ipynb
+│   └── Q1_Q2_Q3.ipynb
 ├── ket_qua/
 │   ├── bang/
 │   ├── hinh/
@@ -127,7 +139,7 @@ MTH10605_24KDL_Nhom11/
     └── SLIDE.pdf               (bổ sung khi nộp)
 ```
 
-Dữ liệu gốc chỉ đọc. Dữ liệu trung gian, bảng sạch và kết quả được sinh bằng mã. Khi nộp, đặt bản báo cáo và trình chiếu tại `tai_lieu/BAO_CAO.pdf` và `tai_lieu/SLIDE.pdf`. `pytest.ini` đưa `src` vào đường dẫn tìm gói khi chạy kiểm thử tại thư mục gốc.
+Trong `data/`, Git chỉ theo dõi ba CSV gốc. `.gitattributes` giữ nguyên ký tự xuống dòng của các tệp này trên Windows. Lệnh `python chay.py` tạo lại `data/interim/`, `data/processed/` và `ket_qua/`. Khi nộp, đặt bản báo cáo và trình chiếu tại `tai_lieu/BAO_CAO.pdf` và `tai_lieu/SLIDE.pdf`. `pytest.ini` đưa `src` vào đường dẫn tìm gói khi chạy kiểm thử tại thư mục gốc. Khi chạy trực tiếp, `chay.py` tự tìm `src/` theo vị trí của tệp, nên không cần đặt `PYTHONPATH`.
 
 ## 5. Danh sách lớp
 

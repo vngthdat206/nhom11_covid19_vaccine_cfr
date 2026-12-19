@@ -1,4 +1,11 @@
-data/
+# Chỉ đưa ba CSV gốc vào Git. Các bảng sinh ra khi chạy được bỏ qua.
+/data/*
+!/data/raw/
+/data/raw/*
+!/data/raw/RAW_global_confirmed_cases.csv
+!/data/raw/RAW_global_deaths.csv
+!/data/raw/vaccinations.csv
+
 ket_qua/
 .venv/
 __pycache__/

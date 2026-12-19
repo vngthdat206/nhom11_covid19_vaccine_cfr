@@ -3,6 +3,7 @@
 import argparse
 import json
 import logging
+import os
 import platform
 import sys
 import time
@@ -10,6 +11,12 @@ from pathlib import Path
 
 import numpy as np
 import pandas as pd
+
+# Khi chạy trực tiếp, Python chưa biết gói covid19 nằm trong src/.
+if __name__ == "__main__":
+    thu_muc_goc = Path(__file__).resolve().parent
+    sys.path.insert(0, str(thu_muc_goc / "src"))
+    os.chdir(thu_muc_goc)
 
 from covid19.bieu_do import BieuDoCOVID
 from covid19.cau_hinh import CauHinh
@@ -54,7 +61,7 @@ def nap(cau_hinh: CauHinh, tep: dict[str, Path]) -> dict[str, pd.DataFrame]:
 
     Tham so:
         cau_hinh: Cấu hình lược đồ ba tệp.
-        tep: Ba đường dẫn đã kiểm tra mã băm.
+        tep: Đường dẫn đến ba tệp CSV trong data/raw/.
 
     Tra ve:
         Ba bảng gốc theo tên nguồn.

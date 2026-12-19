@@ -79,17 +79,9 @@ class CauHinh:
                 if khoa not in ("cases", "deaths", "vaccinations"):
                     if tep.is_relative_to("data/raw") or tep.is_relative_to("data/external"):
                         raise CauHinhError(f"{khoa} không được ghi vào thư mục nguồn.")
-            tai = self._du_lieu["tai_du_lieu"]
-            if not tai["drive_folder"].startswith("https://drive.google.com/drive/folders/"):
-                raise CauHinhError("Cần đường dẫn thư mục Google Drive của nhóm.")
-            if min(tai["cho_ket_noi_giay"], tai["cho_doc_giay"]) <= 0:
-                raise CauHinhError("Thời gian chờ tải phải dương.")
-            if not Path(duong["bo_dem_drive"]).is_relative_to(duong["interim"]):
-                raise CauHinhError("Bộ đệm Drive phải nằm trong thư mục trung gian.")
             for ten in ("cases", "deaths", "vaccinations"):
-                ma = tai["sha256"][ten]
-                if len(ma) != 64 or any(c not in "0123456789abcdef" for c in ma):
-                    raise CauHinhError(f"Mã SHA-256 không hợp lệ cho {ten}.")
+                if not duong.get(ten):
+                    raise CauHinhError(f"Thiếu đường dẫn cho {ten}.")
             luoc_do = self._du_lieu["luoc_do"]
             if not set(luoc_do["cot_dem"] + [luoc_do["cot_ty_le"]]) <= set(luoc_do["owid"]):
                 raise CauHinhError("Cột đếm hoặc tỷ lệ không có trong lược đồ OWID.")

@@ -1,93 +1,30 @@
-"""Chuẩn bị CSV từ máy hoặc Google Drive và đọc dữ liệu JHU, OWID."""
+"""Đọc trực tiếp ba tệp CSV của JHU và OWID trong kho Git."""
 
-import hashlib
-import logging
 from pathlib import Path
-from tempfile import TemporaryDirectory
 
-import gdown
 import pandas as pd
 
 from .cau_hinh import CauHinh
 from .lop_co_so import DuLieuCOVIDError, NapDuLieu, ThieuCotError, kiem_tra_bang
 
 
-def _kiem_tra_ma(tep: Path, ma_goc: str) -> None:
-    """Chỉ nhận đúng bản CSV của nhóm, kể cả khi tệp đã có trên máy."""
-    with tep.open("rb") as f:
-        ma = hashlib.file_digest(f, "sha256").hexdigest()
-    if ma != ma_goc:
-        raise DuLieuCOVIDError(
-            f"{tep}: SHA-256 không khớp. Kiểm tra bản dữ liệu và cau_hinh.yaml."
-        )
-
-
-def _tai_tep_thieu(thieu: dict[str, Path], tai: dict) -> None:
-    """Tra tên trong thư mục Drive rồi tải riêng từng CSV còn thiếu."""
-    url = tai["drive_folder"]
-    timeout = (tai["cho_ket_noi_giay"], tai["cho_doc_giay"])
-    ten_tep = ", ".join(tep.name for tep in thieu.values())
-    try:
-        danh_sach = gdown.download_folder(
-            url=url, skip_download=True, use_cookies=False, quiet=True, timeout=timeout
-        )
-        for ten, dich in thieu.items():
-            ten_tep = dich.name
-            ids = [f.id for f in danh_sach if f.path == ten_tep]
-            if len(ids) != 1:
-                raise DuLieuCOVIDError(
-                    f"Drive cần đúng một tệp {ten_tep} ở cấp đầu, tìm thấy {len(ids)}."
-                )
-            logging.getLogger(__name__).info("Tải %s bằng gdown từ %s", ten_tep, url)
-            # Tải vào thư mục riêng để tệp đang tải dở không trở thành đầu vào.
-            with TemporaryDirectory(dir=dich.parent) as tam:
-                tep = Path(tam) / ten_tep
-                gdown.download(
-                    id=ids[0], output=str(tep), use_cookies=False, quiet=True, timeout=timeout
-                )
-                if not tep.is_file():
-                    raise DuLieuCOVIDError(f"Drive không trả về tệp {ten_tep}.")
-                _kiem_tra_ma(tep, tai["sha256"][ten])
-                tep.replace(dich)
-    except DuLieuCOVIDError:
-        raise
-    except Exception as loi:
-        raise DuLieuCOVIDError(
-            f"Không tải được {ten_tep} từ {url}. Kiểm tra mạng, quyền xem Drive và "
-            f"quyền ghi bộ đệm ({type(loi).__name__}). Có thể dùng bản ZIP kèm dữ liệu."
-        ) from loi
-
-
 def chuan_bi_nguon(cau_hinh: CauHinh) -> dict[str, Path]:
-    """Chọn CSV gốc hoặc bản tải từ Drive trước khi gọi các lớp nạp.
+    """Kiểm tra ba tệp nguồn trước khi đọc, không ghi vào data/raw/.
 
     Tham so:
-        cau_hinh: Cấu hình đường dẫn, thư mục Google Drive và mã SHA-256.
+        cau_hinh: Cấu hình đường dẫn của dự án.
 
     Tra ve:
-        Đường dẫn thật của ba tệp đã kiểm tra. Không ghi vào data/raw/.
+        Đường dẫn của bảng ca mắc, tử vong và tiêm chủng.
 
     Ngoai le:
-        DuLieuCOVIDError: sai mã băm, thiếu tệp trên Drive hoặc không tải được.
-        OSError: không thể đọc tệp hoặc tạo thư mục bộ đệm.
+        DuLieuCOVIDError: thiếu một hoặc nhiều tệp CSV.
     """
     p = cau_hinh["duong_dan"]
-    tai = cau_hinh["tai_du_lieu"]
-    bo_dem = Path(p["bo_dem_drive"])
-    nguon, thieu = {}, {}
-    for ten in ("cases", "deaths", "vaccinations"):
-        goc = Path(p[ten])
-        tep = goc if goc.is_file() else bo_dem / goc.name
-        nguon[ten] = tep
-        if tep.is_file():
-            _kiem_tra_ma(tep, tai["sha256"][ten])
-        else:
-            thieu[ten] = tep
+    nguon = {ten: Path(p[ten]) for ten in ("cases", "deaths", "vaccinations")}
+    thieu = [tep.as_posix() for tep in nguon.values() if not tep.is_file()]
     if thieu:
-        bo_dem.mkdir(parents=True, exist_ok=True)
-        _tai_tep_thieu(thieu, tai)
-    for tep in nguon.values():
-        logging.getLogger(__name__).info("Đã xác minh SHA-256: %s", tep)
+        raise DuLieuCOVIDError("Thiếu tệp dữ liệu trong kho Git: " + ", ".join(thieu))
     return nguon
 
 

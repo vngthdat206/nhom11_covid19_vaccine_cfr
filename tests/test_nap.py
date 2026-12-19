@@ -1,11 +1,10 @@
-"""Kiểm thử nạp JHU, OWID và chuẩn bị tệp từ Drive bằng dữ liệu mẫu."""
+"""Kiểm thử nạp JHU, OWID và đường dẫn đến ba tệp trong kho Git."""
 
-from hashlib import sha256
+import shutil
+import subprocess
+import sys
 from pathlib import Path
-from types import SimpleNamespace
-from unittest.mock import Mock
 
-import gdown
 import pytest
 
 from covid19 import nap_du_lieu
@@ -46,95 +45,69 @@ def test_nap_du_lieu_thieu_cot_va_ten_tep(tmp_path):
 
 
 @pytest.fixture
-def drive_mau(tmp_path, monkeypatch):
-    """Dùng tệp mẫu nhỏ và mô phỏng Drive để các ca kiểm thử chạy ngoại tuyến."""
-    cfg = CauHinh()
+def nguon_mau(tmp_path, monkeypatch):
+    """Dùng dữ liệu mẫu để kiểm thử ngay cả khi máy không có data/raw/."""
+    shutil.copy("cau_hinh.yaml", tmp_path)
     monkeypatch.chdir(tmp_path)
-    tep_mau = {"cases": MAU, "deaths": MAU, "vaccinations": MAU.with_name("owid_nho.csv")}
-    ds = []
-    for ten, mau in tep_mau.items():
-        cfg["tai_du_lieu"]["sha256"][ten] = sha256(mau.read_bytes()).hexdigest()
-        ds.append(SimpleNamespace(id=ten, path=Path(cfg["duong_dan"][ten]).name))
-
-    def tai(id, output, **kwargs):
-        Path(output).write_bytes(tep_mau[id].read_bytes())
-        return output
-
-    monkeypatch.setattr(gdown, "download_folder", Mock(return_value=ds))
-    monkeypatch.setattr(gdown, "download", Mock(side_effect=tai))
+    cfg = CauHinh()
+    p = cfg["duong_dan"]
+    for ten in ("cases", "deaths", "vaccinations"):
+        mau = MAU if ten != "vaccinations" else MAU.with_name("owid_nho.csv")
+        p[ten] = f"{ten}.csv"
+        Path(p[ten]).write_bytes(mau.read_bytes())
     return cfg
 
 
-def test_chuan_bi_nguon_tai_ba_tep_va_dung_lai(drive_mau):
-    tep = chuan_bi_nguon(drive_mau)
-    assert set(tep) == {"cases", "deaths", "vaccinations"}
-    assert all(t.is_file() for t in tep.values())
-    assert chuan_bi_nguon(drive_mau) == tep
-    assert gdown.download_folder.call_count == 1
-    tham_so = gdown.download_folder.call_args.kwargs
-    assert tham_so["url"] == drive_mau["tai_du_lieu"]["drive_folder"]
-    assert tham_so["skip_download"] is True
-    assert gdown.download.call_count == 3
-    assert not Path(drive_mau["duong_dan"]["cases"]).parent.exists()
+def test_chuan_bi_nguon_doc_dung_ba_tep(nguon_mau):
+    nguon = chuan_bi_nguon(nguon_mau)
+    assert set(nguon) == {"cases", "deaths", "vaccinations"}
+    for ten, tep in nguon.items():
+        assert tep == Path(nguon_mau["duong_dan"][ten])
+        bang = nap_du_lieu(tep)
+        assert bang.shape == ((3, 16) if ten == "vaccinations" else (3, 6))
 
 
-def test_chuan_bi_nguon_co_du_raw_khong_goi_mang(drive_mau):
-    p = drive_mau["duong_dan"]
+def test_chuan_bi_nguon_khong_ghi_tep(nguon_mau):
+    truoc = {tep: tep.read_bytes() for tep in Path.cwd().iterdir()}
+    chuan_bi_nguon(nguon_mau)
+    assert truoc == {tep: tep.read_bytes() for tep in Path.cwd().iterdir()}
+
+
+@pytest.mark.parametrize("ten", ["cases", "deaths", "vaccinations"])
+def test_chuan_bi_nguon_thieu_mot_tep(nguon_mau, ten):
+    tep = Path(nguon_mau["duong_dan"][ten])
+    tep.unlink()
+    with pytest.raises(DuLieuCOVIDError, match=tep.name):
+        chuan_bi_nguon(nguon_mau)
+    assert not tep.exists()
+
+
+def test_chuan_bi_nguon_bao_du_cac_tep_thieu(tmp_path, monkeypatch):
+    cfg = CauHinh()
+    monkeypatch.chdir(tmp_path)
+    with pytest.raises(DuLieuCOVIDError) as loi:
+        chuan_bi_nguon(cfg)
     for ten in ("cases", "deaths", "vaccinations"):
-        dich = Path(p[ten])
-        dich.parent.mkdir(parents=True, exist_ok=True)
-        mau = MAU if ten != "vaccinations" else MAU.with_name("owid_nho.csv")
-        dich.write_bytes(mau.read_bytes())
-    nguon = chuan_bi_nguon(drive_mau)
-    assert all(tep == Path(p[ten]) for ten, tep in nguon.items())
-    gdown.download_folder.assert_not_called()
-    gdown.download.assert_not_called()
-    assert not Path(p["bo_dem_drive"]).exists()
+        assert cfg["duong_dan"][ten] in str(loi.value)
+    assert not list(tmp_path.iterdir())
 
 
-def test_chuan_bi_nguon_chi_tai_tep_thieu(drive_mau):
-    p = drive_mau["duong_dan"]
-    goc = Path(p["cases"])
-    goc.parent.mkdir(parents=True)
-    goc.write_bytes(MAU.read_bytes())
-    dem = Path(p["bo_dem_drive"]) / Path(p["deaths"]).name
-    dem.parent.mkdir(parents=True)
-    dem.write_bytes(MAU.read_bytes())
-    nguon = chuan_bi_nguon(drive_mau)
-    assert nguon["cases"] == goc and nguon["deaths"] == dem
-    assert goc.read_bytes() == MAU.read_bytes()
-    assert gdown.download.call_count == 1
-    assert gdown.download.call_args.kwargs["id"] == "vaccinations"
+def test_chuan_bi_nguon_khong_nhan_thu_muc(nguon_mau):
+    tep = Path(nguon_mau["duong_dan"]["cases"])
+    tep.unlink()
+    tep.mkdir()
+    with pytest.raises(DuLieuCOVIDError, match=tep.name):
+        chuan_bi_nguon(nguon_mau)
 
 
-def test_chuan_bi_nguon_khong_ghi_de_raw_sai_ma(drive_mau):
-    goc = Path(drive_mau["duong_dan"]["cases"])
-    goc.parent.mkdir(parents=True)
-    goc.write_bytes(b"khac ban goc")
-    with pytest.raises(DuLieuCOVIDError, match="SHA-256"):
-        chuan_bi_nguon(drive_mau)
-    assert goc.read_bytes() == b"khac ban goc"
-    gdown.download_folder.assert_not_called()
-
-
-def test_chuan_bi_nguon_loai_ban_tai_sai_ma(drive_mau):
-    drive_mau["tai_du_lieu"]["sha256"]["cases"] = "0" * 64
-    with pytest.raises(DuLieuCOVIDError, match="SHA-256"):
-        chuan_bi_nguon(drive_mau)
-    assert not list(Path(drive_mau["duong_dan"]["bo_dem_drive"]).iterdir())
-
-
-def test_chuan_bi_nguon_mat_mang(drive_mau):
-    gdown.download_folder.side_effect = ConnectionError("offline")
-    with pytest.raises(DuLieuCOVIDError, match="Kiểm tra mạng"):
-        chuan_bi_nguon(drive_mau)
-    gdown.download.assert_not_called()
-
-
-@pytest.mark.parametrize("so_ban", [0, 2])
-def test_chuan_bi_nguon_thieu_hoac_trung_ten(drive_mau, so_ban):
-    ds = gdown.download_folder.return_value
-    gdown.download_folder.return_value = [ds[0]] * so_ban + ds[1:]
-    with pytest.raises(DuLieuCOVIDError, match="đúng một tệp"):
-        chuan_bi_nguon(drive_mau)
-    gdown.download.assert_not_called()
+def test_chay_py_tu_thu_muc_khac_khong_can_pythonpath(tmp_path):
+    # -I bỏ qua PYTHONPATH để phát hiện lỗi import mà pytest.ini có thể che đi.
+    chay = Path(__file__).resolve().parents[1] / "chay.py"
+    kq = subprocess.run(
+        [sys.executable, "-I", "-X", "utf8", str(chay), "--help"],
+        cwd=tmp_path,
+        capture_output=True,
+        timeout=30,
+    )
+    assert kq.returncode == 0, kq.stderr
+    assert b"--giai-doan" in kq.stdout
