@@ -189,3 +189,20 @@ Sau khi chuyển dạng và lọc giai đoạn, bảng có **210.700 dòng × 34
 | Q1        | CFR trung bình cao nhất tháng 04/2020 (5,375%), thấp nhất tháng 10/2020 (1,662%).                                                                    | `q1_theo_thang.csv`                      |
 | Q2        | Trong 17 tháng từ 08/2021 đến 12/2022, nhóm thấp (2,233%) gấp 4,24 lần nhóm cao (0,527%). Mẫu gồm 1.057 và 578 quốc gia–tháng tương ứng. | `q2_toan_ky.csv`                         |
 | Q3        | Việt Nam đứng thứ 8/11 từ cao xuống thấp, CFR 0,375% so với trung bình 1,182% ở 10 nước còn lại, thấp hơn 0,808 điểm phần trăm.        | `q3_xep_hang.csv`                        |
+
+## 8. Môi trường
+
+Dự án sử dụng Python 3.12 và được kiểm thử trên môi trường Linux
+với Python 3.12.16. Các thư viện và phiên bản tương ứng được khai báo
+trong [requirements.txt](requirements.txt).
+
+| Thư viện | Phiên bản | Mục đích sử dụng                            |
+| ---------- | ----------- | ------------------------------------------------ |
+| NumPy      | 2.3.5       | Tính toán số học và xử lý mảng           |
+| pandas     | 2.2.3       | Làm sạch, hợp nhất và phân tích dữ liệu |
+| Matplotlib | 3.10.8      | Trực quan hóa dữ liệu                        |
+| PyYAML     | 6.0.3       | Đọc cấu hình dự án                         |
+| pytest     | 9.0.2       | Kiểm thử mã nguồn                            |
+| ipykernel  | 7.2.0       | Thực thi Jupyter Notebook                       |
+
+Dự án sử dụng môi trường ảo `.venv` và giá trị seed cố định `20262` để hỗ trợ tính tái lập. Sau khi cài đặt đầy đủ thư viện, chương trình có thể chạy ngoại tuyến với dữ liệu có sẵn trong `data/raw/`.
