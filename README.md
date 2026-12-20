@@ -135,8 +135,8 @@ MTH10605_Nhom11_COVID19_Vaccine_and_CFR/
 │   └── nhat_ky.log
 └── tai_lieu/
     ├── tu_dien_du_lieu.md
-    ├── BAO_CAO.pdf             (bổ sung khi nộp)
-    └── SLIDE.pdf               (bổ sung khi nộp)
+    ├── BAO_CAO.pdf          
+    └── SLIDE.pdf              
 ```
 
 Trong `data/`, Git chỉ theo dõi ba CSV gốc. `.gitattributes` giữ nguyên ký tự xuống dòng của các tệp này trên Windows. Lệnh `python chay.py` tạo lại `data/interim/`, `data/processed/` và `ket_qua/`. Khi nộp, đặt bản báo cáo và trình chiếu tại `tai_lieu/BAO_CAO.pdf` và `tai_lieu/SLIDE.pdf`. `pytest.ini` đưa `src` vào đường dẫn tìm gói khi chạy kiểm thử tại thư mục gốc. Khi chạy trực tiếp, `chay.py` tự tìm `src/` theo vị trí của tệp, nên không cần đặt `PYTHONPATH`.
